@@ -1,0 +1,110 @@
+package com.moneytracker.app.data
+
+import androidx.room.withTransaction
+import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
+import kotlin.random.Random
+
+class Repository(private val db: AppDatabase) {
+    private val txDao = db.transactionDao()
+    private val budgetDao = db.budgetDao()
+    private val subDao = db.subscriptionDao()
+
+    val transactions: Flow<List<TransactionEntity>> = txDao.observeAll()
+    val budgets: Flow<List<BudgetEntity>> = budgetDao.observeAll()
+    val subscriptions: Flow<List<SubscriptionEntity>> = subDao.observeAll()
+
+    suspend fun transaction(id: Long) = txDao.getById(id)
+    suspend fun allTransactions() = txDao.getAll()
+    suspend fun saveTransaction(t: TransactionEntity) = txDao.upsert(t)
+    suspend fun deleteTransaction(t: TransactionEntity) = txDao.delete(t)
+    suspend fun restoreTransaction(t: TransactionEntity) = txDao.upsert(t)
+    suspend fun importTransactions(list: List<TransactionEntity>) = txDao.insertAll(list)
+
+    suspend fun setBudget(key: String, limitMinor: Long) = budgetDao.upsert(BudgetEntity(key, limitMinor))
+    suspend fun removeBudget(key: String) = budgetDao.delete(key)
+
+    suspend fun subscription(id: Long) = subDao.getById(id)
+    suspend fun activeSubscriptions() = subDao.getActive()
+    suspend fun saveSubscription(s: SubscriptionEntity) = subDao.upsert(s)
+    suspend fun deleteSubscription(s: SubscriptionEntity) = subDao.delete(s)
+
+    /** Logs a payment as an expense and moves the subscription to its next due date. */
+    suspend fun markSubscriptionPaid(s: SubscriptionEntity, paidOn: LocalDate = LocalDate.now()) {
+        db.withTransaction {
+            txDao.upsert(
+                TransactionEntity(
+                    type = TransactionType.EXPENSE,
+                    amountMinor = s.amountMinor,
+                    category = s.category,
+                    note = s.name,
+                    date = paidOn,
+                    paymentMethod = s.paymentMethod,
+                    subscriptionId = s.id,
+                )
+            )
+            subDao.upsert(s.copy(nextDueDate = s.dueDateAfter(s.nextDueDate)))
+        }
+    }
+
+    suspend fun clearAll() {
+        db.withTransaction {
+            txDao.deleteAll()
+            budgetDao.deleteAll()
+            subDao.deleteAll()
+        }
+    }
+
+    suspend fun loadSampleData() {
+        val today = LocalDate.now()
+        val rnd = Random(42)
+        val list = mutableListOf<TransactionEntity>()
+        for (monthsAgo in 0..3) {
+            val monthStart = today.minusMonths(monthsAgo.toLong()).withDayOfMonth(1)
+            val lastDay = if (monthsAgo == 0) today.dayOfMonth else monthStart.lengthOfMonth()
+            fun on(day: Int) = monthStart.withDayOfMonth(day.coerceIn(1, lastDay))
+            list += TransactionEntity(type = TransactionType.INCOME, amountMinor = 85_000_00, category = Category.SALARY,
+                note = "Monthly salary", date = on(1), paymentMethod = PaymentMethod.BANK)
+            if (lastDay >= 3) list += TransactionEntity(type = TransactionType.EXPENSE, amountMinor = 22_000_00,
+                category = Category.RENT, note = "House rent", date = on(3), paymentMethod = PaymentMethod.BANK)
+            if (lastDay >= 15 && monthsAgo % 2 == 1) list += TransactionEntity(type = TransactionType.INCOME,
+                amountMinor = 12_500_00, category = Category.FREELANCE, note = "Website project", date = on(15),
+                paymentMethod = PaymentMethod.BANK)
+            val daily = listOf(
+                Triple(Category.FOOD, "Lunch", 150..450),
+                Triple(Category.FOOD, "Swiggy order", 250..700),
+                Triple(Category.GROCERIES, "Groceries", 400..1800),
+                Triple(Category.TRANSPORT, "Metro / auto", 40..250),
+                Triple(Category.SHOPPING, "Amazon", 500..3000),
+                Triple(Category.ENTERTAINMENT, "Movie", 300..900),
+                Triple(Category.FUEL, "Petrol", 500..1500),
+                Triple(Category.HEALTH, "Pharmacy", 150..800),
+            )
+            for (day in 1..lastDay) {
+                repeat(rnd.nextInt(0, 3)) {
+                    val (cat, note, range) = daily[rnd.nextInt(daily.size)]
+                    list += TransactionEntity(type = TransactionType.EXPENSE,
+                        amountMinor = rnd.nextInt(range.first, range.last) * 100L, category = cat, note = note,
+                        date = on(day), paymentMethod = if (rnd.nextBoolean()) PaymentMethod.UPI else PaymentMethod.CARD)
+                }
+            }
+            if (lastDay >= 10) list += TransactionEntity(type = TransactionType.EXPENSE, amountMinor = 1_850_00,
+                category = Category.BILLS, note = "Electricity bill", date = on(10), paymentMethod = PaymentMethod.UPI)
+        }
+        db.withTransaction {
+            txDao.insertAll(list)
+            budgetDao.upsert(BudgetEntity(BudgetEntity.OVERALL, 60_000_00))
+            budgetDao.upsert(BudgetEntity(Category.FOOD.name, 8_000_00))
+            budgetDao.upsert(BudgetEntity(Category.SHOPPING.name, 6_000_00))
+            budgetDao.upsert(BudgetEntity(Category.ENTERTAINMENT.name, 2_500_00))
+            subDao.upsert(SubscriptionEntity(name = "Netflix", amountMinor = 649_00, nextDueDate = today.plusDays(2)))
+            subDao.upsert(SubscriptionEntity(name = "Spotify", amountMinor = 119_00, nextDueDate = today.plusDays(9)))
+            subDao.upsert(SubscriptionEntity(name = "Jio Fiber", amountMinor = 999_00, category = Category.RECHARGE,
+                nextDueDate = today.plusDays(1)))
+            subDao.upsert(SubscriptionEntity(name = "Gym membership", amountMinor = 6_000_00, category = Category.HEALTH,
+                cycle = BillingCycle.QUARTERLY, nextDueDate = today.plusDays(20), remindDaysBefore = 3))
+            subDao.upsert(SubscriptionEntity(name = "Amazon Prime", amountMinor = 1_499_00,
+                cycle = BillingCycle.YEARLY, nextDueDate = today.plusMonths(5), remindDaysBefore = 7))
+        }
+    }
+}

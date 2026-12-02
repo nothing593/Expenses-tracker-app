@@ -1,0 +1,59 @@
+package com.moneytracker.app
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.moneytracker.app.ui.AppViewModel
+import com.moneytracker.app.ui.navigation.MoneyTrackerRoot
+import com.moneytracker.app.ui.theme.MoneyTrackerTheme
+
+class MainActivity : ComponentActivity() {
+    private val viewModel: AppViewModel by viewModels { AppViewModel.Factory }
+    private val openSubscriptions = mutableStateOf(0)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        handleIntent(intent)
+        setContent {
+            val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val s = settings ?: return@setContent
+            MoneyTrackerTheme(themeMode = s.themeMode, dynamicColor = s.dynamicColor) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    MoneyTrackerRoot(
+                        viewModel = viewModel,
+                        settings = s,
+                        openSubscriptionsSignal = openSubscriptions.value,
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_SUBSCRIPTIONS, false) == true) {
+            intent.removeExtra(EXTRA_OPEN_SUBSCRIPTIONS)
+            openSubscriptions.value += 1
+        }
+    }
+
+    companion object {
+        const val EXTRA_OPEN_SUBSCRIPTIONS = "open_subscriptions"
+    }
+}

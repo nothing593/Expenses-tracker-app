@@ -1,0 +1,123 @@
+package com.moneytracker.app.ui
+
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.moneytracker.app.MoneyTrackerApp
+import com.moneytracker.app.data.AppSettings
+import com.moneytracker.app.data.BudgetEntity
+import com.moneytracker.app.data.SubscriptionEntity
+import com.moneytracker.app.data.ThemeMode
+import com.moneytracker.app.data.TransactionEntity
+import com.moneytracker.app.util.Csv
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.YearMonth
+
+class AppViewModel(private val app: MoneyTrackerApp) : ViewModel() {
+    private val repo = app.container.repository
+    private val settingsRepo = app.container.settings
+
+    /** Null until loaded from disk, so the UI doesn't flash the wrong theme or currency. */
+    val settings: StateFlow<AppSettings?> = settingsRepo.settings
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val transactions: StateFlow<List<TransactionEntity>?> = repo.transactions
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val budgets: StateFlow<List<BudgetEntity>> = repo.budgets
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val subscriptions: StateFlow<List<SubscriptionEntity>> = repo.subscriptions
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _month = MutableStateFlow(YearMonth.now())
+    val month: StateFlow<YearMonth> = _month.asStateFlow()
+    fun setMonth(m: YearMonth) { _month.value = m }
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val messages: SharedFlow<String> = _messages
+    private fun toast(msg: String) { _messages.tryEmit(msg) }
+
+    // Transactions
+    suspend fun transaction(id: Long) = repo.transaction(id)
+    fun saveTransaction(t: TransactionEntity) = viewModelScope.launch { repo.saveTransaction(t) }
+    fun deleteTransaction(t: TransactionEntity) = viewModelScope.launch { repo.deleteTransaction(t) }
+    fun restoreTransaction(t: TransactionEntity) = viewModelScope.launch { repo.restoreTransaction(t) }
+
+    // Budgets
+    fun setBudget(key: String, limitMinor: Long) = viewModelScope.launch { repo.setBudget(key, limitMinor) }
+    fun removeBudget(key: String) = viewModelScope.launch { repo.removeBudget(key) }
+
+    // Subscriptions
+    suspend fun subscription(id: Long) = repo.subscription(id)
+    fun saveSubscription(s: SubscriptionEntity) = viewModelScope.launch { repo.saveSubscription(s) }
+    fun deleteSubscription(s: SubscriptionEntity) = viewModelScope.launch { repo.deleteSubscription(s) }
+    fun toggleSubscription(s: SubscriptionEntity) =
+        viewModelScope.launch { repo.saveSubscription(s.copy(active = !s.active)) }
+    fun markPaid(s: SubscriptionEntity) = viewModelScope.launch {
+        repo.markSubscriptionPaid(s)
+        toast("${s.name} logged as paid")
+    }
+
+    // Settings
+    fun setCurrency(code: String) = viewModelScope.launch { settingsRepo.setCurrency(code) }
+    fun setTheme(mode: ThemeMode) = viewModelScope.launch { settingsRepo.setTheme(mode) }
+    fun setDynamicColor(on: Boolean) = viewModelScope.launch { settingsRepo.setDynamicColor(on) }
+    fun setReminders(on: Boolean) = viewModelScope.launch { settingsRepo.setReminders(on) }
+
+    // Data
+    fun loadSampleData() = viewModelScope.launch {
+        repo.loadSampleData()
+        toast("Sample data added")
+    }
+
+    fun clearAll() = viewModelScope.launch {
+        repo.clearAll()
+        toast("All data cleared")
+    }
+
+    fun exportCsv(uri: Uri) = viewModelScope.launch {
+        val result = runCatching {
+            withContext(Dispatchers.IO) {
+                val csv = Csv.export(repo.allTransactions())
+                app.contentResolver.openOutputStream(uri, "wt")?.use { it.write(csv.toByteArray()) }
+                    ?: error("Could not open file")
+            }
+        }
+        toast(if (result.isSuccess) "Exported to CSV" else "Export failed: ${result.exceptionOrNull()?.message}")
+    }
+
+    fun importCsv(uri: Uri) = viewModelScope.launch {
+        val result = runCatching {
+            withContext(Dispatchers.IO) {
+                val text = app.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
+                    ?: error("Could not open file")
+                Csv.import(text).also { repo.importTransactions(it.transactions) }
+            }
+        }
+        result.onSuccess { r ->
+            toast(
+                buildString {
+                    append("Imported ${r.transactions.size} transactions")
+                    if (r.skipped > 0) append(" (${r.skipped} rows skipped)")
+                }
+            )
+        }.onFailure { toast("Import failed: ${it.message}") }
+    }
+
+    companion object {
+        val Factory = viewModelFactory {
+            initializer { AppViewModel(this[APPLICATION_KEY] as MoneyTrackerApp) }
+        }
+    }
+}
