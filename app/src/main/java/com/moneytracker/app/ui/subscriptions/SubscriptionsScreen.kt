@@ -61,6 +61,14 @@ import com.moneytracker.app.ui.components.CategoryIcon
 import com.moneytracker.app.ui.components.ContentMaxWidth
 import com.moneytracker.app.ui.components.EmptyState
 import com.moneytracker.app.ui.components.LabeledMoney
+import com.moneytracker.app.ui.components.serifRich
+import com.moneytracker.app.ui.theme.SerifFamily
+import com.moneytracker.app.ui.theme.Vibe
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import com.moneytracker.app.ui.components.enterAnimation
 import com.moneytracker.app.ui.components.pressScale
 import com.moneytracker.app.ui.components.rememberEnterTracker
@@ -68,6 +76,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.moneytracker.app.ui.navigation.LocalSnackbar
 import com.moneytracker.app.ui.navigation.Navigator
+import com.moneytracker.app.ui.navigation.tabScreenInsets
 import com.moneytracker.app.ui.theme.LocalMoneyColors
 import com.moneytracker.app.util.Dates
 import com.moneytracker.app.util.Money
@@ -95,11 +104,14 @@ fun SubscriptionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator)
     }
 
     Scaffold(
+        contentWindowInsets = tabScreenInsets(),
         topBar = { TopAppBar(title = { Text("Bills & subscriptions", fontWeight = FontWeight.SemiBold) }) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 modifier = Modifier.testTag("fab").pressScale(fabSource),
                 interactionSource = fabSource,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 onClick = nav::addSubscription,
                 icon = { Icon(Icons.Filled.Add, null) },
                 text = { Text("Add bill") },
@@ -126,17 +138,22 @@ fun SubscriptionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator)
                 }
                 item(key = "summary") {
                     Card(
-                        modifier = Modifier.enterAnimation(enter, "summary", 0),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                        ),
+                        modifier = Modifier.enterAnimation(enter, "summary", 0)
+                            .shadow(16.dp, RoundedCornerShape(28.dp), ambientColor = Vibe.Cobalt, spotColor = Vibe.Cobalt),
+                        shape = RoundedCornerShape(28.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = Vibe.OnDark),
                     ) {
+                        Column(Modifier.background(Brush.linearGradient(listOf(Vibe.Cobalt, Vibe.Violet)))) {
+                        Text(
+                            serifRich("Your *recurring* life"),
+                            fontFamily = SerifFamily, fontSize = 26.sp,
+                            modifier = Modifier.padding(start = 20.dp, top = 18.dp),
+                        )
                         Row(Modifier.fillMaxWidth().padding(20.dp)) {
                             LabeledMoney("Per month", monthly, currency, modifier = Modifier.weight(1f), whole = true)
                             LabeledMoney("Per year", yearly, currency, modifier = Modifier.weight(1f), whole = true)
                             com.moneytracker.app.ui.components.LabeledValue("Active", active.size.toString())
+                        }
                         }
                     }
                 }
@@ -198,7 +215,7 @@ private fun SubscriptionCard(
                         color = when {
                             days < 0 -> money.expense
                             days <= s.remindDaysBefore -> money.warning
-                            else -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
                     )
                 }

@@ -4,26 +4,54 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import com.moneytracker.app.ui.components.ConfettiOverlay
+import com.moneytracker.app.ui.components.ConfettiState
+import com.moneytracker.app.ui.components.LocalConfetti
+import com.moneytracker.app.ui.theme.LocalMoneyColors
+import com.moneytracker.app.ui.theme.Vibe
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
@@ -42,12 +70,7 @@ import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -127,7 +150,6 @@ fun MoneyTrackerRoot(viewModel: AppViewModel, settings: AppSettings, openSubscri
     val view = LocalView.current
     val backStack by nav.currentBackStackEntryAsState()
     val onMain = backStack?.destination?.route.let { it == null || it == MAIN }
-    val currentTab = TopLevel.entries[pager.currentPage]
 
     LaunchedEffect(openSubscriptionsSignal) {
         if (openSubscriptionsSignal > 0) navigator.tab(TopLevel.SUBSCRIPTIONS)
@@ -142,104 +164,169 @@ fun MoneyTrackerRoot(viewModel: AppViewModel, settings: AppSettings, openSubscri
         }
     }
 
-    CompositionLocalProvider(LocalSnackbar provides snackbar, LocalSuccess provides success) {
-        Box(Modifier.fillMaxSize()) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val wide = maxWidth >= 600.dp
-                Row(Modifier.fillMaxSize()) {
-                    AnimatedVisibility(
-                        visible = wide && onMain,
-                        enter = fadeIn() + expandHorizontally(),
-                        exit = fadeOut(tween(EXIT_MS)) + shrinkHorizontally(tween(EXIT_MS)),
+    val confetti = remember { ConfettiState() }
+    CompositionLocalProvider(LocalSnackbar provides snackbar, LocalSuccess provides success, LocalConfetti provides confetti) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth >= 600.dp
+            val showPill = !wide && onMain
+            Row(Modifier.fillMaxSize()) {
+                AnimatedVisibility(
+                    visible = wide && onMain,
+                    enter = fadeIn() + expandHorizontally(),
+                    exit = fadeOut(tween(EXIT_MS)) + shrinkHorizontally(tween(EXIT_MS)),
+                ) {
+                    Box(
+                        Modifier.fillMaxHeight()
+                            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
+                            .padding(start = 12.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        NavigationRail {
-                            TopLevel.entries.forEach { tab ->
-                                NavigationRailItem(
-                                    selected = tab == currentTab,
-                                    onClick = { navigator.tab(tab) },
-                                    icon = { Icon(if (tab == currentTab) tab.selected else tab.unselected, null) },
-                                    label = { Text(tab.label) },
-                                )
-                            }
-                        }
+                        PillNavBar(pager, vertical = true, onSelect = navigator::tab)
                     }
-                    Column(Modifier.weight(1f)) {
-                        val consumed = when {
-                            !onMain -> WindowInsets(0.dp)
-                            wide -> WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Start)
-                            else -> WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
-                        }
-                        NavHost(
-                            navController = nav,
-                            startDestination = MAIN,
-                            modifier = Modifier.weight(1f).consumeWindowInsets(consumed),
-                            enterTransition = { fadeIn(tween(ENTER_MS)) },
-                            exitTransition = { fadeOut(tween(EXIT_MS)) },
-                            popEnterTransition = { fadeIn(tween(ENTER_MS)) },
-                            popExitTransition = { fadeOut(tween(EXIT_MS)) },
+                }
+                val consumed = if (wide && onMain) {
+                    WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Start)
+                } else WindowInsets(0.dp)
+                CompositionLocalProvider(LocalNavBarSpace provides if (showPill) PillSpace else 0.dp) {
+                    NavHost(
+                        navController = nav,
+                        startDestination = MAIN,
+                        modifier = Modifier.weight(1f).consumeWindowInsets(consumed),
+                        enterTransition = { fadeIn(tween(ENTER_MS)) },
+                        exitTransition = { fadeOut(tween(EXIT_MS)) },
+                        popEnterTransition = { fadeIn(tween(ENTER_MS)) },
+                        popExitTransition = { fadeOut(tween(EXIT_MS)) },
+                    ) {
+                        composable(
+                            MAIN,
+                            exitTransition = { fadeOut(tween(EXIT_MS)) + scaleOut(tween(ENTER_MS), targetScale = 0.96f) },
                         ) {
-                            composable(
-                                MAIN,
-                                exitTransition = { fadeOut(tween(EXIT_MS)) + scaleOut(tween(ENTER_MS), targetScale = 0.96f) },
-                            ) {
-                                MainPager(pager, viewModel, settings, navigator, snackbar)
-                            }
-                            composable(
-                                "transaction?id={id}&type={type}",
-                                arguments = listOf(
-                                    navArgument("id") { type = NavType.LongType; defaultValue = -1L },
-                                    navArgument("type") { type = NavType.StringType; defaultValue = TransactionType.EXPENSE.name },
-                                ),
-                                enterTransition = { sheetEnter() },
-                                popExitTransition = { sheetExit() },
-                            ) { entry ->
-                                val id = entry.arguments?.getLong("id") ?: -1L
-                                val type = entry.arguments?.getString("type")
-                                    ?.let { t -> TransactionType.entries.firstOrNull { it.name == t } }
-                                    ?: TransactionType.EXPENSE
-                                TransactionEditScreen(viewModel, settings, navigator, id.takeIf { it > 0 }, type)
-                            }
-                            composable(
-                                "subscription?id={id}",
-                                arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = -1L }),
-                                enterTransition = { sheetEnter() },
-                                popExitTransition = { sheetExit() },
-                            ) { entry ->
-                                val id = entry.arguments?.getLong("id") ?: -1L
-                                SubscriptionEditScreen(viewModel, settings, navigator, id.takeIf { it > 0 })
-                            }
-                            composable(
-                                "settings",
-                                enterTransition = {
-                                    slideInHorizontally(tween(ENTER_MS, easing = Motion.EmphasizedDecelerate)) { it / 3 } +
-                                        fadeIn(tween(ENTER_MS))
-                                },
-                                popExitTransition = {
-                                    slideOutHorizontally(tween(EXIT_MS, easing = Motion.EmphasizedAccelerate)) { it / 3 } +
-                                        fadeOut(tween(EXIT_MS))
-                                },
-                            ) { SettingsScreen(viewModel, settings, navigator) }
+                            MainPager(pager, viewModel, settings, navigator, snackbar)
                         }
-                        AnimatedVisibility(
-                            visible = !wide && onMain,
-                            enter = fadeIn() + expandVertically(expandFrom = androidx.compose.ui.Alignment.Top),
-                            exit = fadeOut(tween(EXIT_MS)) + shrinkVertically(tween(EXIT_MS)),
-                        ) {
-                            NavigationBar {
-                                TopLevel.entries.forEach { tab ->
-                                    NavigationBarItem(
-                                        selected = tab == currentTab,
-                                        onClick = { navigator.tab(tab) },
-                                        icon = { Icon(if (tab == currentTab) tab.selected else tab.unselected, null) },
-                                        label = { Text(tab.label, maxLines = 1) },
-                                    )
-                                }
-                            }
+                        composable(
+                            "transaction?id={id}&type={type}",
+                            arguments = listOf(
+                                navArgument("id") { type = NavType.LongType; defaultValue = -1L },
+                                navArgument("type") { type = NavType.StringType; defaultValue = TransactionType.EXPENSE.name },
+                            ),
+                            enterTransition = { sheetEnter() },
+                            popExitTransition = { sheetExit() },
+                        ) { entry ->
+                            val id = entry.arguments?.getLong("id") ?: -1L
+                            val type = entry.arguments?.getString("type")
+                                ?.let { t -> TransactionType.entries.firstOrNull { it.name == t } }
+                                ?: TransactionType.EXPENSE
+                            TransactionEditScreen(viewModel, settings, navigator, id.takeIf { it > 0 }, type)
                         }
+                        composable(
+                            "subscription?id={id}",
+                            arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = -1L }),
+                            enterTransition = { sheetEnter() },
+                            popExitTransition = { sheetExit() },
+                        ) { entry ->
+                            val id = entry.arguments?.getLong("id") ?: -1L
+                            SubscriptionEditScreen(viewModel, settings, navigator, id.takeIf { it > 0 })
+                        }
+                        composable(
+                            "settings",
+                            enterTransition = {
+                                slideInHorizontally(tween(ENTER_MS, easing = Motion.EmphasizedDecelerate)) { it / 3 } +
+                                    fadeIn(tween(ENTER_MS))
+                            },
+                            popExitTransition = {
+                                slideOutHorizontally(tween(EXIT_MS, easing = Motion.EmphasizedAccelerate)) { it / 3 } +
+                                    fadeOut(tween(EXIT_MS))
+                            },
+                        ) { SettingsScreen(viewModel, settings, navigator) }
                     }
                 }
             }
+
+            // Phone: the pill floats over the content, with a soft fade so text never collides with it.
+            AnimatedVisibility(
+                visible = showPill,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = fadeIn(tween(ENTER_MS)) + slideInVertically(tween(ENTER_MS, easing = Motion.EmphasizedDecelerate)) { it },
+                exit = fadeOut(tween(EXIT_MS)) + slideOutVertically(tween(EXIT_MS, easing = Motion.EmphasizedAccelerate)) { it },
+            ) {
+                val bg = MaterialTheme.colorScheme.background
+                Box(
+                    Modifier.fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(bg.copy(alpha = 0f), bg.copy(alpha = 0.85f), bg)))
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PillNavBar(pager, vertical = false, onSelect = navigator::tab)
+                }
+            }
             SuccessOverlay(success)
+            ConfettiOverlay(confetti)
+        }
+    }
+}
+
+/** Extra bottom space top-level screens leave for the floating pill bar. */
+val LocalNavBarSpace = staticCompositionLocalOf { 0.dp }
+private val PillSpace = 88.dp
+
+/** Insets for top-level screens: system bars plus room for the floating pill on phones. */
+@Composable
+fun tabScreenInsets(): WindowInsets =
+    ScaffoldDefaults.contentWindowInsets.add(WindowInsets(bottom = LocalNavBarSpace.current))
+
+/**
+ * Dark pill with icon tabs. The coral circle tracks the pager's exact position,
+ * so it glides along with your finger while you swipe between tabs.
+ */
+@Composable
+private fun PillNavBar(pager: PagerState, vertical: Boolean, onSelect: (TopLevel) -> Unit) {
+    val dark = LocalMoneyColors.current.dark
+    val pillColor = if (dark) MaterialTheme.colorScheme.surfaceContainerHigh else Vibe.Ink
+    val item = 60.dp
+    val dot = 48.dp
+    val count = TopLevel.entries.size
+    val position = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, (count - 1).toFloat())
+    Surface(
+        shape = CircleShape,
+        color = pillColor,
+        shadowElevation = 14.dp,
+        border = if (dark) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+    ) {
+        val inner = @Composable {
+            TopLevel.entries.forEachIndexed { i, tab ->
+                val closeness = (1f - kotlin.math.abs(position - i)).coerceIn(0f, 1f)
+                val tint = lerp(Color(0xFF8E8B86), Color.White, closeness)
+                Box(
+                    Modifier.size(item)
+                        .clip(CircleShape)
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = tab.label
+                            role = Role.Tab
+                            selected = i == pager.currentPage
+                        }
+                        .clickable { onSelect(tab) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(if (closeness > 0.5f) tab.selected else tab.unselected, null, tint = tint,
+                        modifier = Modifier.size(24.dp).graphicsLayer { val k = 1f + 0.08f * closeness; scaleX = k; scaleY = k })
+                }
+            }
+        }
+        Box(Modifier.padding(6.dp)) {
+            // Sliding coral indicator
+            Box(
+                Modifier
+                    .graphicsLayer {
+                        val step = item.toPx() * position + (item.toPx() - dot.toPx()) / 2
+                        if (vertical) translationY = step else translationX = step
+                        if (vertical) translationX = (item.toPx() - dot.toPx()) / 2 else translationY = (item.toPx() - dot.toPx()) / 2
+                    }
+                    .size(dot)
+                    .shadow(10.dp, CircleShape, ambientColor = Vibe.Coral, spotColor = Vibe.Coral)
+                    .background(Brush.linearGradient(listOf(Vibe.Coral, Vibe.CoralDeep)), CircleShape),
+            )
+            if (vertical) Column { inner() } else Row { inner() }
         }
     }
 }

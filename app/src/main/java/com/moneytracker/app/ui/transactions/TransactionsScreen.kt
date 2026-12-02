@@ -64,6 +64,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.moneytracker.app.ui.navigation.LocalSnackbar
 import com.moneytracker.app.ui.navigation.Navigator
+import com.moneytracker.app.ui.navigation.tabScreenInsets
 import com.moneytracker.app.ui.theme.LocalMoneyColors
 import com.moneytracker.app.util.Dates
 import com.moneytracker.app.util.Money
@@ -104,6 +105,7 @@ fun TransactionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) 
     val fabSource = remember { MutableInteractionSource() }
 
     Scaffold(
+        contentWindowInsets = tabScreenInsets(),
         topBar = {
             if (searching) {
                 val focus = remember { FocusRequester() }
@@ -145,6 +147,8 @@ fun TransactionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) 
                 onClick = { nav.addTransaction() },
                 modifier = Modifier.testTag("fab").pressScale(fabSource),
                 interactionSource = fabSource,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             ) { Icon(Icons.Filled.Add, "Add transaction") }
         },
         snackbarHost = { SnackbarHost(snackbar) },

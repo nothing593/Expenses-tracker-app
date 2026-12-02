@@ -9,6 +9,10 @@ A fast, offline expense tracker for Android, built with Kotlin and Jetpack Compo
 
 ## Features
 
+- **Vibe design**: warm cream / charcoal themes with coral, forest, pink, cobalt and sun accents, editorial serif headlines (Instrument Serif, OFL) and a floating pill navigation bar whose coral dot follows your finger.
+- **Penny, your spending buddy**: a mood card on Home changes colour and Penny changes shape and expression with your budget pace (Chill → Balanced → Careful → Stretched → Over), with the current mood circled by hand.
+- **Bento home**: glowing budget ring, gradient income/spent tiles, stat tiles, scrolling category and bill cards.
+- **Fun extras**: a 🔥 streak for days spent within your daily budget, and confetti when you finish a month under budget.
 - **Swipe between tabs**: the page follows your finger; tapping a tab slides the same way. Back returns to Home.
 - **Quick add/edit**: expense or income, amount, category, date (Today/Yesterday shortcuts), payment method (UPI, cash, card, bank) and a note. Tap a transaction to edit it; long-press for Edit / Delete (with Undo).
 - **Motion**: numbers count up, cards and list items slide in, forms slide up from the bottom, buttons give press feedback, and saving or paying a bill shows an animated check mark with a haptic tick. Animations follow the system "Remove animations" setting.

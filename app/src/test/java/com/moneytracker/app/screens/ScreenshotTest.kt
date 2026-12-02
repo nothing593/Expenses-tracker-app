@@ -4,6 +4,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
@@ -37,7 +39,7 @@ class ScreenshotTest {
     @get:Rule val compose = createEmptyComposeRule()
 
     private fun tab(label: String) {
-        compose.onNode(hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+        compose.onNode(hasContentDescription(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
             .performClick()
         compose.mainClock.advanceTimeBy(1500)
     }
@@ -78,7 +80,7 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w411dp-h914dp-xxhdpi")
     fun tallPhone() = capture("tall_phone", listOf("Reports")) {
         tab("Home")
-        clickVisibleFab()
+        compose.onNodeWithTag("add_expense").performClick()
         compose.mainClock.advanceTimeBy(1000)
         compose.onRoot().captureRoboImage("screenshots/tall_phone_add_expense.png")
     }
@@ -107,7 +109,7 @@ class ScreenshotTest {
             // Swipe back left-to-right: History -> Home
             compose.onRoot().performTouchInput { swipeRight(startX = left + 20f, endX = right - 20f, durationMillis = 250) }
             compose.mainClock.advanceTimeBy(1500)
-            compose.onNode(hasText("Money Tracker")).assertExists()
+            compose.onNodeWithTag("add_expense").assertExists()
 
             // Mark a bill paid and catch the check mark animation
             tab("Bills")

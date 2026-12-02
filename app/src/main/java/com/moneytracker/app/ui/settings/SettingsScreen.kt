@@ -24,6 +24,10 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
@@ -73,6 +77,7 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
     val context = LocalContext.current
     var currencyDialog by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
+    var nameDialog by remember { mutableStateOf(false) }
 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         uri?.let(vm::exportCsv)
@@ -126,6 +131,13 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                 }
 
                 Header("General")
+                ListItem(
+                    colors = itemColors,
+                    modifier = Modifier.clickable { nameDialog = true },
+                    leadingContent = { Icon(Icons.Filled.Person, null) },
+                    headlineContent = { Text("Your name") },
+                    supportingContent = { Text(settings.userName.ifBlank { "Add your name for a personal greeting" }) },
+                )
                 val currencyName = Money.currencies.firstOrNull { it.code == settings.currencyCode }?.name ?: settings.currencyCode
                 ListItem(
                     colors = itemColors,
@@ -205,6 +217,25 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                 }
             },
             confirmButton = { TextButton(onClick = { currencyDialog = false }) { Text("Close") } },
+        )
+    }
+
+    if (nameDialog) {
+        var text by remember { mutableStateOf(settings.userName) }
+        AlertDialog(
+            onDismissRequest = { nameDialog = false },
+            title = { Text("Your name") },
+            text = {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { if (it.length <= 30) text = it },
+                    singleLine = true,
+                    placeholder = { Text("e.g. Priya") },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                )
+            },
+            confirmButton = { TextButton(onClick = { vm.setUserName(text); nameDialog = false }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { nameDialog = false }) { Text("Cancel") } },
         )
     }
 

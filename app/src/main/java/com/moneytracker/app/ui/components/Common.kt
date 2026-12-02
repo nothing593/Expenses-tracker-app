@@ -14,7 +14,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import com.moneytracker.app.ui.theme.SerifFamily
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +40,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -77,17 +81,18 @@ fun SectionCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(24.dp)
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     val body: @Composable ColumnScope.() -> Unit = {
         SectionCardBody(title, action, onAction, contentPadding, content)
     }
     if (onClick != null) {
         val source = remember { MutableInteractionSource() }
         Card(onClick, modifier.fillMaxWidth().pressScale(source, 0.97f), shape = shape, colors = colors,
-            interactionSource = source, content = body)
+            border = border, interactionSource = source, content = body)
     } else {
-        Card(modifier.fillMaxWidth(), shape = shape, colors = colors, content = body)
+        Card(modifier.fillMaxWidth(), shape = shape, colors = colors, border = border, content = body)
     }
 }
 
@@ -146,7 +151,8 @@ fun MonthSelector(month: YearMonth, onChange: (YearMonth) -> Unit, modifier: Mod
         ) { m ->
             Text(
                 Dates.monthYear(m),
-                style = MaterialTheme.typography.titleMedium,
+                fontFamily = SerifFamily,
+                fontSize = 22.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -220,7 +226,7 @@ fun BudgetProgress(spent: Long, limit: Long, modifier: Modifier = Modifier) {
 @Composable
 fun LabeledValue(label: String, value: String, color: Color = Color.Unspecified, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = LocalContentColor.current.copy(alpha = 0.7f))
         Text(
             value,
             style = MaterialTheme.typography.titleMedium,

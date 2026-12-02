@@ -84,6 +84,8 @@ class AppViewModel(private val app: MoneyTrackerApp) : ViewModel() {
     fun setTheme(mode: ThemeMode) = viewModelScope.launch { settingsRepo.setTheme(mode) }
     fun setDynamicColor(on: Boolean) = viewModelScope.launch { settingsRepo.setDynamicColor(on) }
     fun setReminders(on: Boolean) = viewModelScope.launch { settingsRepo.setReminders(on) }
+    fun setUserName(name: String) = viewModelScope.launch { settingsRepo.setUserName(name) }
+    fun setCelebrated(month: YearMonth) = viewModelScope.launch { settingsRepo.setCelebrated(month.toString()) }
 
     // Data
     fun loadSampleData() = viewModelScope.launch {

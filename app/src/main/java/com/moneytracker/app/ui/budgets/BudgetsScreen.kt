@@ -53,6 +53,7 @@ import com.moneytracker.app.data.Category
 import com.moneytracker.app.data.TransactionType
 import com.moneytracker.app.ui.AppViewModel
 import com.moneytracker.app.ui.components.BudgetProgress
+import com.moneytracker.app.ui.components.GlowRing
 import com.moneytracker.app.ui.components.AnimatedMoneyText
 import com.moneytracker.app.ui.components.enterAnimation
 import com.moneytracker.app.ui.components.pressScale
@@ -66,6 +67,7 @@ import com.moneytracker.app.ui.components.MonthSelector
 import com.moneytracker.app.ui.components.SectionCard
 import com.moneytracker.app.ui.navigation.LocalSnackbar
 import com.moneytracker.app.ui.navigation.Navigator
+import com.moneytracker.app.ui.navigation.tabScreenInsets
 import com.moneytracker.app.ui.statsFor
 import com.moneytracker.app.ui.theme.LocalMoneyColors
 import com.moneytracker.app.util.Money
@@ -95,11 +97,14 @@ fun BudgetsScreen(vm: AppViewModel, settings: AppSettings, @Suppress("UNUSED_PAR
     val fabSource = remember { MutableInteractionSource() }
 
     Scaffold(
+        contentWindowInsets = tabScreenInsets(),
         topBar = { TopAppBar(title = { Text("Budgets", fontWeight = FontWeight.SemiBold) }) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 modifier = Modifier.testTag("fab").pressScale(fabSource),
                 interactionSource = fabSource,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 onClick = { editing = BudgetEdit.ForCategory(null) },
                 icon = { Icon(Icons.Filled.Add, null) },
                 text = { Text("Category budget") },
@@ -136,16 +141,23 @@ fun BudgetsScreen(vm: AppViewModel, settings: AppSettings, @Suppress("UNUSED_PAR
                         FilledTonalButton(onClick = { editing = BudgetEdit.Overall }) { Text("Set monthly budget") }
                     } else {
                         val remaining = overall.limitMinor - stats.expense
-                        AnimatedMoneyText(
-                            stats.expense, currency,
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text("spent of ${Money.format(overall.limitMinor, currency)}",
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(12.dp))
-                        BudgetProgress(stats.expense, overall.limitMinor)
-                        Spacer(Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            GlowRing(stats.expense.toFloat() / overall.limitMinor, size = 112.dp, thickness = 11.dp) {
+                                Text("${(stats.expense * 100 / overall.limitMinor).coerceAtMost(999)}%",
+                                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.width(16.dp))
+                            Column {
+                                AnimatedMoneyText(
+                                    stats.expense, currency,
+                                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = MaterialTheme.typography.bodyLarge.fontFamily),
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text("spent of ${Money.format(overall.limitMinor, currency)}",
+                                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
                         Row {
                             LabeledValue(
                                 if (remaining >= 0) "Remaining" else "Over budget",

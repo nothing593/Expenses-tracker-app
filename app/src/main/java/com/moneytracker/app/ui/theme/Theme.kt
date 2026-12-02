@@ -2,7 +2,10 @@ package com.moneytracker.app.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -13,71 +16,129 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.moneytracker.app.R
 import com.moneytracker.app.data.ThemeMode
 
+/** Brand palette: warm, earthy and playful. */
+object Vibe {
+    val Coral = Color(0xFFEE6A4D)
+    val CoralDeep = Color(0xFFD9502F)
+    val Forest = Color(0xFF3E5E4D)
+    val ForestDeep = Color(0xFF2C4639)
+    val Pink = Color(0xFFF0A6CF)
+    val Cobalt = Color(0xFF2F4E8C)
+    val CobaltDeep = Color(0xFF223A6B)
+    val Violet = Color(0xFF6B3FA0)
+    val VioletDeep = Color(0xFF4E2C78)
+    val Sun = Color(0xFFF7C548)
+    val Sky = Color(0xFF9CC3FF)
+    val Clay = Color(0xFFC4553A)
+    val Ink = Color(0xFF19191B)
+    val InkSoft = Color(0xFF242427)
+    val Cream = Color(0xFFF6F1E9)
+    val OnDark = Color(0xFFF4F0EA)
+}
+
+/** Headlines use a soft editorial serif; numbers stay in the clean sans for readability. */
+val SerifFamily = FontFamily(
+    Font(R.font.instrument_serif_regular, FontWeight.Normal, FontStyle.Normal),
+    Font(R.font.instrument_serif_italic, FontWeight.Normal, FontStyle.Italic),
+)
+
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF006B5E),
+    primary = Vibe.Coral,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF9DF2E1),
-    onPrimaryContainer = Color(0xFF00201B),
-    secondary = Color(0xFF4A635E),
+    primaryContainer = Color(0xFFFFDBD1),
+    onPrimaryContainer = Color(0xFF3B0A00),
+    secondary = Vibe.Forest,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFCCE8E1),
-    onSecondaryContainer = Color(0xFF06201B),
-    tertiary = Color(0xFF446279),
+    secondaryContainer = Color(0xFFD5E8DC),
+    onSecondaryContainer = Color(0xFF0F2018),
+    tertiary = Vibe.Cobalt,
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFCAE6FF),
-    onTertiaryContainer = Color(0xFF001E30),
+    tertiaryContainer = Color(0xFFDCE4FF),
+    onTertiaryContainer = Color(0xFF0B1A3D),
     error = Color(0xFFBA1A1A),
-    background = Color(0xFFF6FAF8),
-    onBackground = Color(0xFF171D1B),
-    surface = Color(0xFFF6FAF8),
-    onSurface = Color(0xFF171D1B),
-    surfaceVariant = Color(0xFFDAE5E1),
-    onSurfaceVariant = Color(0xFF3F4946),
-    outline = Color(0xFF6F7976),
-    outlineVariant = Color(0xFFBEC9C5),
+    background = Vibe.Cream,
+    onBackground = Color(0xFF1E1D1B),
+    surface = Vibe.Cream,
+    onSurface = Color(0xFF1E1D1B),
+    surfaceVariant = Color(0xFFEAE2D6),
+    onSurfaceVariant = Color(0xFF5F5A53),
+    outline = Color(0xFF8C857B),
+    outlineVariant = Color(0xFFE3DACC),
+    inverseSurface = Vibe.Ink,
+    inverseOnSurface = Vibe.OnDark,
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF0F5F2),
-    surfaceContainer = Color(0xFFEAEFEC),
-    surfaceContainerHigh = Color(0xFFE5E9E7),
-    surfaceContainerHighest = Color(0xFFDFE4E1),
+    surfaceContainerLow = Color(0xFFFFFCF7),
+    surfaceContainer = Color(0xFFF1EBE1),
+    surfaceContainerHigh = Color(0xFFECE5D9),
+    surfaceContainerHighest = Color(0xFFE5DDCF),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF81D5C5),
-    onPrimary = Color(0xFF003730),
-    primaryContainer = Color(0xFF005047),
-    onPrimaryContainer = Color(0xFF9DF2E1),
-    secondary = Color(0xFFB1CCC5),
-    onSecondary = Color(0xFF1C3530),
-    secondaryContainer = Color(0xFF334B46),
-    onSecondaryContainer = Color(0xFFCCE8E1),
-    tertiary = Color(0xFFACCAE5),
-    onTertiary = Color(0xFF133349),
-    tertiaryContainer = Color(0xFF2C4A60),
-    onTertiaryContainer = Color(0xFFCAE6FF),
+    primary = Color(0xFFFF7C5E),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF5C2417),
+    onPrimaryContainer = Color(0xFFFFDBD1),
+    secondary = Color(0xFF9FCBB1),
+    onSecondary = Color(0xFF0F2018),
+    secondaryContainer = Vibe.Forest,
+    onSecondaryContainer = Color(0xFFE3F1E8),
+    tertiary = Vibe.Sky,
+    onTertiary = Color(0xFF0B1A3D),
+    tertiaryContainer = Vibe.Cobalt,
+    onTertiaryContainer = Color(0xFFDCE4FF),
     error = Color(0xFFFFB4AB),
-    background = Color(0xFF0F1513),
-    onBackground = Color(0xFFDEE4E1),
-    surface = Color(0xFF0F1513),
-    onSurface = Color(0xFFDEE4E1),
-    surfaceVariant = Color(0xFF3F4946),
-    onSurfaceVariant = Color(0xFFBEC9C5),
-    outline = Color(0xFF899390),
-    outlineVariant = Color(0xFF3F4946),
-    surfaceContainerLowest = Color(0xFF0A0F0E),
-    surfaceContainerLow = Color(0xFF171D1B),
-    surfaceContainer = Color(0xFF1B211F),
-    surfaceContainerHigh = Color(0xFF252B2A),
-    surfaceContainerHighest = Color(0xFF303634),
+    background = Vibe.Ink,
+    onBackground = Vibe.OnDark,
+    surface = Vibe.Ink,
+    onSurface = Vibe.OnDark,
+    surfaceVariant = Color(0xFF34343A),
+    onSurfaceVariant = Color(0xFFAAA6A0),
+    outline = Color(0xFF77736D),
+    outlineVariant = Color(0xFF34343A),
+    inverseSurface = Vibe.OnDark,
+    inverseOnSurface = Vibe.Ink,
+    surfaceContainerLowest = Color(0xFF121214),
+    surfaceContainerLow = Color(0xFF222225),
+    surfaceContainer = Color(0xFF27272B),
+    surfaceContainerHigh = Color(0xFF2E2E33),
+    surfaceContainerHighest = Color(0xFF37373C),
+)
+
+private val base = Typography()
+private val AppTypography = Typography(
+    displayLarge = base.displayLarge.copy(fontFamily = SerifFamily),
+    displayMedium = base.displayMedium.copy(fontFamily = SerifFamily),
+    displaySmall = base.displaySmall.copy(fontFamily = SerifFamily),
+    headlineLarge = base.headlineLarge.copy(fontFamily = SerifFamily, fontSize = 34.sp, lineHeight = 38.sp),
+    headlineMedium = base.headlineMedium.copy(fontFamily = SerifFamily, fontSize = 30.sp, lineHeight = 34.sp),
+    headlineSmall = base.headlineSmall.copy(fontFamily = SerifFamily, fontSize = 26.sp, lineHeight = 30.sp),
+    titleLarge = base.titleLarge.copy(fontFamily = SerifFamily, fontSize = 28.sp, lineHeight = 32.sp),
+    titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+    titleSmall = base.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+)
+
+private val AppShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(32.dp),
 )
 
 @Immutable
-data class MoneyColors(val income: Color, val expense: Color, val warning: Color)
+data class MoneyColors(val income: Color, val expense: Color, val warning: Color, val dark: Boolean)
 
-private val LightMoney = MoneyColors(income = Color(0xFF1B7F3B), expense = Color(0xFFC62828), warning = Color(0xFFB26A00))
-private val DarkMoney = MoneyColors(income = Color(0xFF7EDB95), expense = Color(0xFFFF8A80), warning = Color(0xFFFFC266))
+private val LightMoney = MoneyColors(income = Color(0xFF2E7D4F), expense = Color(0xFFC8452C), warning = Color(0xFFB07A00), dark = false)
+private val DarkMoney = MoneyColors(income = Color(0xFF8BD3A6), expense = Color(0xFFFF8A70), warning = Color(0xFFF7C548), dark = true)
 
 val LocalMoneyColors = staticCompositionLocalOf { LightMoney }
 
@@ -100,6 +161,6 @@ fun MoneyTrackerTheme(
         else -> LightColors
     }
     CompositionLocalProvider(LocalMoneyColors provides if (dark) DarkMoney else LightMoney) {
-        MaterialTheme(colorScheme = colors, content = content)
+        MaterialTheme(colorScheme = colors, typography = AppTypography, shapes = AppShapes, content = content)
     }
 }

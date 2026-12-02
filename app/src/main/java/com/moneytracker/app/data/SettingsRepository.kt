@@ -15,6 +15,9 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = false,
     val remindersEnabled: Boolean = true,
+    val userName: String = "",
+    /** Last month (yyyy-MM) the "stayed under budget" confetti was shown for. */
+    val celebratedMonth: String = "",
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -25,6 +28,8 @@ class SettingsRepository(private val context: Context) {
         val theme = stringPreferencesKey("theme")
         val dynamic = booleanPreferencesKey("dynamic_color")
         val reminders = booleanPreferencesKey("reminders")
+        val name = stringPreferencesKey("user_name")
+        val celebrated = stringPreferencesKey("celebrated_month")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -34,6 +39,8 @@ class SettingsRepository(private val context: Context) {
                 ?: ThemeMode.SYSTEM,
             dynamicColor = p[Keys.dynamic] ?: false,
             remindersEnabled = p[Keys.reminders] ?: true,
+            userName = p[Keys.name] ?: "",
+            celebratedMonth = p[Keys.celebrated] ?: "",
         )
     }
 
@@ -41,4 +48,6 @@ class SettingsRepository(private val context: Context) {
     suspend fun setTheme(mode: ThemeMode) = context.dataStore.edit { it[Keys.theme] = mode.name }
     suspend fun setDynamicColor(enabled: Boolean) = context.dataStore.edit { it[Keys.dynamic] = enabled }
     suspend fun setReminders(enabled: Boolean) = context.dataStore.edit { it[Keys.reminders] = enabled }
+    suspend fun setUserName(name: String) = context.dataStore.edit { it[Keys.name] = name.trim().take(30) }
+    suspend fun setCelebrated(month: String) = context.dataStore.edit { it[Keys.celebrated] = month }
 }

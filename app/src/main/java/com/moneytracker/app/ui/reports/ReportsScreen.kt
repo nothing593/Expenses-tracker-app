@@ -52,6 +52,7 @@ import com.moneytracker.app.ui.components.MonthSelector
 import com.moneytracker.app.ui.components.SectionCard
 import com.moneytracker.app.ui.navigation.LocalSnackbar
 import com.moneytracker.app.ui.navigation.Navigator
+import com.moneytracker.app.ui.navigation.tabScreenInsets
 import com.moneytracker.app.ui.statsFor
 import com.moneytracker.app.ui.theme.LocalMoneyColors
 import com.moneytracker.app.util.Dates
@@ -80,6 +81,7 @@ fun ReportsScreen(vm: AppViewModel, settings: AppSettings, @Suppress("UNUSED_PAR
     val enter = rememberEnterTracker()
 
     Scaffold(
+        contentWindowInsets = tabScreenInsets(),
         topBar = { TopAppBar(title = { Text("Reports", fontWeight = FontWeight.SemiBold) }) },
         snackbarHost = { SnackbarHost(LocalSnackbar.current) },
     ) { padding ->
