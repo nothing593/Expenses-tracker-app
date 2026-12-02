@@ -85,6 +85,16 @@ interface PendingDao {
     @Query("SELECT * FROM merchant_rules WHERE merchantKey = :key")
     suspend fun rule(key: String): MerchantRule?
 
+    /** A detected payment of the same amount close in time, e.g. the bank SMS for a GPay notification. */
+    @Query(
+        "SELECT * FROM pending_payments WHERE kind = 'PAYMENT' AND type = :type AND amountMinor = :amount " +
+            "AND receivedAt BETWEEN :from AND :to LIMIT 1"
+    )
+    suspend fun findNear(type: TransactionType, amount: Long, from: Long, to: Long): PendingPayment?
+
+    @Query("UPDATE pending_payments SET merchant = :merchant, category = :category WHERE id = :id")
+    suspend fun rename(id: Long, merchant: String, category: Category)
+
     @Upsert suspend fun saveRule(rule: MerchantRule)
 
     @Query("DELETE FROM merchant_rules")
@@ -96,9 +106,9 @@ interface PendingDao {
         TransactionEntity::class, BudgetEntity::class, SubscriptionEntity::class,
         PendingPayment::class, MerchantRule::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {

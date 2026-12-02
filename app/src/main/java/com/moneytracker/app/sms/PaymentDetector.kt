@@ -47,7 +47,49 @@ object PaymentDetector {
 
     /** Handles one incoming SMS. Returns the stored pending id, or null if it wasn't a new payment. */
     suspend fun handle(context: Context, sender: String?, body: String, receivedAt: Long, notify: Boolean): Long? {
+        if (!BankSmsParser.isBankSender(sender)) return null
+        MandateParser.parse(body)?.let { return storeMandate(context, it, receivedAt, notify) }
         val parsed = BankSmsParser.parse(sender, body) ?: return null
+        return store(context, parsed, receivedAt, notify)
+    }
+
+    /** Handles a notification from a UPI app (Google Pay, PhonePe, Paytm…). */
+    suspend fun handleNotification(context: Context, pkg: String, title: String?, text: String?, postTime: Long): Long? {
+        if (pkg !in UpiApps.packages) return null
+        val joined = listOfNotNull(title, text).joinToString(" ")
+        MandateParser.parse(joined)?.let { return storeMandate(context, it, postTime, notify = true) }
+        val parsed = UpiNotificationParser.parse(pkg, title, text, postTime) ?: return null
+        return store(context, parsed, postTime, notify = true)
+    }
+
+    private suspend fun storeMandate(context: Context, m: ParsedMandate, receivedAt: Long, notify: Boolean): Long? {
+        val repo = (context.applicationContext as MoneyTrackerApp).container.repository
+        val guessed = BankSmsParser.guessCategory(m.name, TransactionType.EXPENSE)
+        val id = repo.addDetected(
+            PendingPayment(
+                fingerprint = m.fingerprint,
+                type = TransactionType.EXPENSE,
+                amountMinor = m.amountMinor,
+                merchant = m.name,
+                account = null,
+                method = com.moneytracker.app.data.PaymentMethod.UPI,
+                category = if (guessed == com.moneytracker.app.data.Category.OTHER_EXPENSE) com.moneytracker.app.data.Category.SUBSCRIPTIONS else guessed,
+                receivedAt = receivedAt,
+                kind = com.moneytracker.app.data.PendingKind.AUTOPAY,
+                cycle = m.cycle,
+            )
+        ) ?: return null
+        if (notify) prompt(context, id)
+        return id
+    }
+
+    private suspend fun prompt(context: Context, id: Long) {
+        val app = context.applicationContext as MoneyTrackerApp
+        val currency = app.container.settings.settings.first().currencyCode
+        app.container.repository.pendingPayment(id)?.let { showPrompt(context, it, currency) }
+    }
+
+    private suspend fun store(context: Context, parsed: ParsedPayment, receivedAt: Long, notify: Boolean): Long? {
         val repo = (context.applicationContext as MoneyTrackerApp).container.repository
         val id = repo.addDetected(
             PendingPayment(
@@ -61,10 +103,7 @@ object PaymentDetector {
                 receivedAt = receivedAt,
             )
         ) ?: return null
-        if (notify) {
-            val currency = (context.applicationContext as MoneyTrackerApp).container.settings.settings.first().currencyCode
-            repo.pendingPayment(id)?.let { showPrompt(context, it, currency) }
-        }
+        if (notify) prompt(context, id)
         return id
     }
 
@@ -92,8 +131,12 @@ object PaymentDetector {
     fun showPrompt(context: Context, p: PendingPayment, currency: String) {
         if (!com.moneytracker.app.reminders.Reminders.canNotify(context)) return
         val amount = Money.format(p.amountMinor, currency)
-        val title = if (p.type == TransactionType.EXPENSE) "$amount to ${p.merchant}" else "$amount from ${p.merchant}"
-        val detail = buildString {
+        val title = when {
+            p.isAutoPay -> "${p.merchant} AutoPay · $amount ${(p.cycle ?: com.moneytracker.app.data.BillingCycle.MONTHLY).label.lowercase()}"
+            p.type == TransactionType.EXPENSE -> "$amount to ${p.merchant}"
+            else -> "$amount from ${p.merchant}"
+        }
+        val detail = if (p.isAutoPay) "Add to Bills?" else buildString {
             append(p.category.label)
             p.account?.let { append(" · ••").append(it) }
             append(" · Add it?")
@@ -113,7 +156,7 @@ object PaymentDetector {
             .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
             .setContentIntent(open)
             .setAutoCancel(true)
-            .addAction(0, "Add", actionIntent(context, p.id, PaymentActionReceiver.ACTION_ADD))
+            .addAction(0, if (p.isAutoPay) "Add to Bills" else "Add", actionIntent(context, p.id, PaymentActionReceiver.ACTION_ADD))
             .addAction(0, "Ignore", actionIntent(context, p.id, PaymentActionReceiver.ACTION_IGNORE))
             .build()
         try {
@@ -180,5 +223,35 @@ class PaymentActionReceiver : BroadcastReceiver() {
         const val ACTION_ADD = "com.moneytracker.app.ADD_DETECTED"
         const val ACTION_IGNORE = "com.moneytracker.app.IGNORE_DETECTED"
         const val EXTRA_ID = "pending_id"
+    }
+}
+
+/**
+ * Listens for notifications, but only looks at ones posted by UPI apps (see [UpiApps]).
+ * Everything else is ignored without reading its content. Nothing is stored except the parsed payment.
+ */
+class UpiNotificationListener : android.service.notification.NotificationListenerService() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onNotificationPosted(sbn: android.service.notification.StatusBarNotification) {
+        if (sbn.packageName !in UpiApps.packages) return
+        val n = sbn.notification ?: return
+        if (n.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0) return
+        val extras = n.extras ?: return
+        val title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+        val text = (extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)
+            ?: extras.getCharSequence(android.app.Notification.EXTRA_TEXT))?.toString()
+        val pkg = sbn.packageName
+        val postTime = sbn.postTime
+        scope.launch {
+            val app = applicationContext as MoneyTrackerApp
+            if (!app.container.settings.settings.first().upiDetection) return@launch
+            PaymentDetector.handleNotification(applicationContext, pkg, title, text, postTime)
+        }
+    }
+
+    override fun onDestroy() {
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+        super.onDestroy()
     }
 }

@@ -1,5 +1,6 @@
 package com.moneytracker.app.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -72,6 +73,9 @@ data class SubscriptionEntity(
 
 enum class PendingStatus { PENDING, ADDED, IGNORED }
 
+/** A one-off payment, or a UPI AutoPay mandate that can become a bill. */
+enum class PendingKind { PAYMENT, AUTOPAY }
+
 /**
  * A payment detected from a bank SMS, waiting for you to add or ignore it.
  * Only these fields are kept; the SMS text itself is never stored.
@@ -88,7 +92,12 @@ data class PendingPayment(
     val category: Category,
     val receivedAt: Long,
     val status: PendingStatus = PendingStatus.PENDING,
-)
+    @ColumnInfo(defaultValue = "PAYMENT") val kind: PendingKind = PendingKind.PAYMENT,
+    /** For AutoPay: how often it repeats. */
+    val cycle: BillingCycle? = null,
+) {
+    val isAutoPay: Boolean get() = kind == PendingKind.AUTOPAY
+}
 
 /** The category you chose last time for a merchant, so the next guess is right. */
 @Entity(tableName = "merchant_rules")

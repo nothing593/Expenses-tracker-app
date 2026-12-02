@@ -33,7 +33,7 @@ object BankSmsParser {
         return Regex("""^[A-Z]{2}-[A-Z0-9]{3,9}(-[A-Z])?$""").matches(s) || Regex("""^[A-Z]{6}$""").matches(s)
     }
 
-    private val amountRegex = Regex("""(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
+    internal val amountRegex = Regex("""(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
 
     private val debitWords = Regex(
         """\b(debited|debit(ed)? by|spent|paid|sent|withdrawn|withdrawal|purchase|transferred|txn of|payment of|used for)\b""",
@@ -48,7 +48,7 @@ object BankSmsParser {
     private val notATransaction = Regex(
         """\b(otp|one time password|will be debited|to be debited|is due|due on|due date|min(imum)? amt|minimum amount|""" +
             """request(ed)?|collect request|requesting|failed|declined|unsuccessful|offer|win|eligible|pre-?approved|""" +
-            """loan of|limit (of|is)|set up|has been set|mandate|e-?mandate|reminder|statement|bill (is )?generated)\b""",
+            """loan of|limit (of|is)|set up|has been set|successfully (created|registered|activated)|reminder|statement|bill (is )?generated)\b""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -135,7 +135,7 @@ object BankSmsParser {
         return null
     }
 
-    private fun pretty(s: String): String =
+    internal fun pretty(s: String): String =
         s.replace('_', ' ').replace(Regex("""\s+"""), " ").split(' ')
             // Keep short vowel-less acronyms (KFC, PVR); title-case everything else.
             .joinToString(" ") { w ->

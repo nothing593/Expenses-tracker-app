@@ -20,18 +20,49 @@ class Repository(private val db: AppDatabase) {
 
     suspend fun pendingPayment(id: Long) = pendingDao.getById(id)
 
-    /** Stores a detected payment; returns its id, or null if this SMS was already handled. */
-    suspend fun addDetected(p: PendingPayment): Long? {
-        val learned = pendingDao.rule(com.moneytracker.app.sms.BankSmsParser.merchantKey(p.merchant))?.category
+    /**
+     * Stores a detected payment; returns its id, or null if it was already seen.
+     * The same payment often arrives twice (bank SMS + UPI app notification): matching amount
+     * within 10 minutes counts as one, keeping whichever merchant name is more specific.
+     */
+    suspend fun addDetected(p: PendingPayment): Long? = db.withTransaction {
+        val key = com.moneytracker.app.sms.BankSmsParser.merchantKey(p.merchant)
+        val learned = pendingDao.rule(key)?.category
         val withCategory = if (learned != null && learned.type == p.type) p.copy(category = learned) else p
-        return pendingDao.insert(withCategory).takeIf { it > 0 }
+        if (p.isAutoPay) {
+            val exists = subDao.getActive().any {
+                it.amountMinor == p.amountMinor && com.moneytracker.app.sms.BankSmsParser.merchantKey(it.name) == key
+            }
+            if (exists) return@withTransaction null
+        } else {
+            val window = 10 * 60 * 1000L
+            val near = pendingDao.findNear(p.type, p.amountMinor, p.receivedAt - window, p.receivedAt + window)
+            if (near != null) {
+                if (near.status == PendingStatus.PENDING && isGeneric(near.merchant) && !isGeneric(p.merchant)) {
+                    pendingDao.rename(near.id, p.merchant, withCategory.category)
+                }
+                return@withTransaction null
+            }
+        }
+        pendingDao.insert(withCategory).takeIf { it > 0 }
     }
+
+    private fun isGeneric(name: String) = name in setOf("Bank payment", "Money received", "UPI payment", "UPI received")
 
     /** Turns a detected payment into a transaction (optionally edited) and remembers its category. */
     suspend fun confirmDetected(id: Long, edited: TransactionEntity? = null): Long? = db.withTransaction {
         val p = pendingDao.getById(id) ?: return@withTransaction null
         if (p.status != PendingStatus.PENDING) return@withTransaction null
-        val t = edited ?: TransactionEntity(
+        if (p.isAutoPay) {
+            // AutoPay becomes a bill; the first debit is expected one cycle from now.
+            val category = edited?.category ?: p.category
+            val sub = SubscriptionEntity(name = p.merchant, amountMinor = p.amountMinor, category = category,
+                cycle = p.cycle ?: BillingCycle.MONTHLY, nextDueDate = LocalDate.now())
+            val subId = subDao.upsert(sub.copy(nextDueDate = sub.dueDateAfter(LocalDate.now())))
+            pendingDao.setStatus(id, PendingStatus.ADDED)
+            return@withTransaction subId
+        }
+        val draft = edited ?: TransactionEntity(
             type = p.type,
             amountMinor = p.amountMinor,
             category = p.category,
@@ -39,6 +70,15 @@ class Repository(private val db: AppDatabase) {
             date = java.time.Instant.ofEpochMilli(p.receivedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate(),
             paymentMethod = p.method,
         )
+        // If this is the monthly debit of a bill you track, link it and move the bill to its next due date.
+        val noteKey = com.moneytracker.app.sms.BankSmsParser.merchantKey(draft.note)
+        val bill = if (draft.type == TransactionType.EXPENSE && noteKey.length >= 3) subDao.getActive().firstOrNull {
+            val k = com.moneytracker.app.sms.BankSmsParser.merchantKey(it.name)
+            it.amountMinor == draft.amountMinor && k.length >= 3 && (k in noteKey || noteKey in k) &&
+                it.nextDueDate <= LocalDate.now().plusDays(7)
+        } else null
+        val t = if (bill != null) draft.copy(subscriptionId = bill.id) else draft
+        if (bill != null) subDao.upsert(bill.copy(nextDueDate = bill.dueDateAfter(bill.nextDueDate)))
         val txId = txDao.upsert(t)
         pendingDao.setStatus(id, PendingStatus.ADDED)
         pendingDao.saveRule(MerchantRule(com.moneytracker.app.sms.BankSmsParser.merchantKey(p.merchant), t.category))

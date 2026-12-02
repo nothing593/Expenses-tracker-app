@@ -68,6 +68,47 @@ class DetectionFlowTest {
         assertTrue(repo.transactions.first().isEmpty())
     }
 
+    @Test fun smsAndUpiNotificationForSamePaymentCountOnce() = runBlocking {
+        val t = 1_700_000_000_000L
+        // Bank SMS first, with only a generic name…
+        val smsId = PaymentDetector.handle(app, "AX-AXISBK", "INR 450.00 debited A/c XX9876 UPI Ref 634512349876", t, false)
+        assertNotNull(smsId)
+        assertEquals("Bank payment", repo.pendingPayment(smsId!!)!!.merchant)
+        // …then Google Pay's notification two minutes later: merged, and the better name wins.
+        app.container.settings.setUpiDetection(true)
+        assertNull(PaymentDetector.handleNotification(app, "com.google.android.apps.nbu.paisa.user", "₹450 paid to Zomato", null, t + 120_000))
+        val only = repo.pending.first().single()
+        assertEquals("Zomato", only.merchant)
+        assertEquals(Category.FOOD, only.category)
+        // A different payment of the same amount an hour later is separate.
+        assertNotNull(PaymentDetector.handleNotification(app, "com.phonepe.app", "Paid ₹450 to Swiggy", null, t + 3_600_000))
+    }
+
+    @Test fun autopayBecomesABillAndItsDebitMarksItPaid() = runBlocking {
+        val id = PaymentDetector.handle(app, "AX-HDFCBK",
+            "Your UPI AutoPay mandate for Rs.649.00 to NETFLIX has been successfully created. Frequency: Monthly. -HDFC Bank", 1L, false)!!
+        assertTrue(repo.pendingPayment(id)!!.isAutoPay)
+        repo.confirmDetected(id)
+        val bill = repo.subscriptions.first().single()
+        assertEquals("Netflix", bill.name)
+        assertEquals(64900L, bill.amountMinor)
+        assertEquals(Category.SUBSCRIPTIONS, bill.category)
+        val due = bill.nextDueDate
+        // Same mandate again: no duplicate prompt
+        assertNull(PaymentDetector.handle(app, "AX-HDFCBK",
+            "UPI AutoPay mandate for Rs.649.00 to NETFLIX successfully registered", 2L, false))
+
+        // Make the bill due now, then the monthly AutoPay debit arrives
+        repo.saveSubscription(bill.copy(nextDueDate = java.time.LocalDate.now()))
+        val debit = PaymentDetector.handle(app, "AX-HDFCBK",
+            "Rs.649.00 debited from A/c XX1234 for UPI AutoPay mandate to NETFLIX. UPI Ref 5555", 3L, false)!!
+        repo.confirmDetected(debit)
+        val tx = repo.transactions.first().single()
+        assertEquals(bill.id, tx.subscriptionId)
+        assertTrue(repo.subscriptions.first().single().nextDueDate.isAfter(java.time.LocalDate.now()))
+        assertNotNull(due)
+    }
+
     @Test fun upgradeFromVersion1KeepsData() {
         migrations.createDatabase("migration-test", 1).use { db ->
             db.execSQL(
@@ -75,7 +116,7 @@ class DetectionFlowTest {
                     "VALUES (1, 'EXPENSE', 12300, 'FOOD', 'Lunch', 20000, 'UPI', NULL, 0)"
             )
         }
-        migrations.runMigrationsAndValidate("migration-test", 2, true).use { db ->
+        migrations.runMigrationsAndValidate("migration-test", 3, true).use { db ->
             db.query("SELECT note, amountMinor FROM transactions").use { c ->
                 assertTrue(c.moveToFirst())
                 assertEquals("Lunch", c.getString(0))

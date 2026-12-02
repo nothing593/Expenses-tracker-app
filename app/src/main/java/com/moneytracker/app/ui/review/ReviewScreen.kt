@@ -120,7 +120,7 @@ fun ReviewScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                         onCategory = { chosen[p.id] = it },
                         onAdd = { vm.confirmDetected(p.id, p.toTransaction(category)) },
                         onIgnore = { vm.ignoreDetected(p.id) },
-                        onEdit = { nav.reviewEdit(p.id) },
+                        onEdit = { if (!p.isAutoPay) nav.reviewEdit(p.id) },
                         modifier = Modifier.animateItem(),
                     )
                 }
@@ -165,8 +165,9 @@ private fun PendingCard(
                 Text(p.merchant, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     buildString {
+                        if (p.isAutoPay) append("UPI AutoPay · ").append((p.cycle ?: com.moneytracker.app.data.BillingCycle.MONTHLY).label).append(" · ")
                         append(Instant.ofEpochMilli(p.receivedAt).atZone(ZoneId.systemDefault()).format(whenFormat))
-                        append(" · ").append(p.method.label)
+                        if (!p.isAutoPay) append(" · ").append(p.method.label)
                         p.account?.let { append(" ••").append(it) }
                     },
                     style = MaterialTheme.typography.bodySmall,
@@ -199,7 +200,7 @@ private fun PendingCard(
             }
             OutlinedButton(onClick = onIgnore) { Text("Ignore") }
             Spacer(Modifier.width(8.dp))
-            Button(onClick = onAdd) { Text("Add", fontWeight = FontWeight.Bold) }
+            Button(onClick = onAdd) { Text(if (p.isAutoPay) "Add to Bills" else "Add", fontWeight = FontWeight.Bold) }
         }
     }
 }

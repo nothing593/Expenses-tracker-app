@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Sms
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moneytracker.app.sms.PaymentDetector
+import androidx.core.app.NotificationManagerCompat
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -89,6 +90,9 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
     var confirmClear by remember { mutableStateOf(false) }
     var nameDialog by remember { mutableStateOf(false) }
     var smsExplain by remember { mutableStateOf(false) }
+    var upiExplain by remember { mutableStateOf(false) }
+    fun listenerOn() = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+    var listenerEnabled by remember { mutableStateOf(listenerOn()) }
     var smsBlocked by remember { mutableStateOf(false) }
     var smsGranted by remember { mutableStateOf(PaymentDetector.hasSmsPermission(context)) }
     var readGranted by remember { mutableStateOf(PaymentDetector.hasReadPermission(context)) }
@@ -96,6 +100,7 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
     LifecycleResumeEffect(Unit) {
         smsGranted = PaymentDetector.hasSmsPermission(context)
         readGranted = PaymentDetector.hasReadPermission(context)
+        listenerEnabled = listenerOn()
         onPauseOrDispose { }
     }
     val pending by vm.pending.collectAsStateWithLifecycle()
@@ -200,6 +205,18 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                 )
                 ListItem(
                     colors = itemColors,
+                    modifier = Modifier.clickable {
+                        if (settings.upiDetection && listenerEnabled) vm.setUpiDetection(false) else upiExplain = true
+                    },
+                    leadingContent = { Icon(Icons.Filled.Payments, null) },
+                    headlineContent = { Text("Read UPI app notifications") },
+                    supportingContent = { Text("Google Pay, PhonePe, Paytm, BHIM and more. Catches UPI Lite") },
+                    trailingContent = {
+                        Switch(settings.upiDetection && listenerEnabled, { on -> if (on) upiExplain = true else vm.setUpiDetection(false) })
+                    },
+                )
+                ListItem(
+                    colors = itemColors,
                     modifier = Modifier.clickable(enabled = readGranted) { vm.importPastSms() },
                     leadingContent = { Icon(Icons.Filled.History, null) },
                     headlineContent = { Text("Scan last 90 days") },
@@ -293,6 +310,37 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                 }) { Text("Continue") }
             },
             dismissButton = { TextButton(onClick = { smsExplain = false }) { Text("Not now") } },
+        )
+    }
+
+    if (upiExplain) {
+        AlertDialog(
+            onDismissRequest = { upiExplain = false },
+            icon = { Icon(Icons.Filled.Lock, null) },
+            title = { Text("Read UPI app notifications?") },
+            text = {
+                Text(
+                    "Money Tracker looks only at notifications from UPI apps (Google Pay, PhonePe, Paytm, BHIM, CRED, " +
+                        "Amazon Pay, MobiKwik, Freecharge, Navi) to spot payments, and asks before adding them.\n\n" +
+                        "• Notifications from every other app are ignored unread.\n" +
+                        "• Notification text is never saved.\n" +
+                        "• This app has no internet permission.\n\n" +
+                        "Next, Android opens Notification access: turn on Money Tracker. If it's greyed out, " +
+                        "go to App info → ⋮ → Allow restricted settings first."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    upiExplain = false
+                    vm.setUpiDetection(true)
+                    if (!listenerEnabled) {
+                        context.startActivity(
+                            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                }) { Text("Continue") }
+            },
+            dismissButton = { TextButton(onClick = { upiExplain = false }) { Text("Not now") } },
         )
     }
 

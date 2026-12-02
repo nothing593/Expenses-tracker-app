@@ -20,6 +20,8 @@ data class AppSettings(
     val celebratedMonth: String = "",
     /** Read bank SMS to detect payments. Off until you turn it on. */
     val smsDetection: Boolean = false,
+    /** Read payment notifications from UPI apps. Off until you turn it on. */
+    val upiDetection: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -33,6 +35,7 @@ class SettingsRepository(private val context: Context) {
         val name = stringPreferencesKey("user_name")
         val celebrated = stringPreferencesKey("celebrated_month")
         val sms = booleanPreferencesKey("sms_detection")
+        val upi = booleanPreferencesKey("upi_detection")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -45,6 +48,7 @@ class SettingsRepository(private val context: Context) {
             userName = p[Keys.name] ?: "",
             celebratedMonth = p[Keys.celebrated] ?: "",
             smsDetection = p[Keys.sms] ?: false,
+            upiDetection = p[Keys.upi] ?: false,
         )
     }
 
@@ -54,5 +58,6 @@ class SettingsRepository(private val context: Context) {
     suspend fun setReminders(enabled: Boolean) = context.dataStore.edit { it[Keys.reminders] = enabled }
     suspend fun setUserName(name: String) = context.dataStore.edit { it[Keys.name] = name.trim().take(30) }
     suspend fun setSmsDetection(on: Boolean) = context.dataStore.edit { it[Keys.sms] = on }
+    suspend fun setUpiDetection(on: Boolean) = context.dataStore.edit { it[Keys.upi] = on }
     suspend fun setCelebrated(month: String) = context.dataStore.edit { it[Keys.celebrated] = month }
 }

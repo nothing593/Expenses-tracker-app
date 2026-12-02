@@ -77,6 +77,7 @@ class AppViewModel(private val app: MoneyTrackerApp) : ViewModel() {
         val p = repo.pendingPayment(id)
         if (repo.confirmDetected(id, edited) != null) {
             PaymentDetector.cancelPrompt(app, id)
+            if (p?.isAutoPay == true) { _successes.tryEmit("Added to Bills"); return@launch }
             p?.let { _added.tryEmit(edited ?: TransactionEntity(type = it.type, amountMinor = it.amountMinor, category = it.category,
                 note = it.merchant, date = java.time.LocalDate.now(), paymentMethod = it.method)) }
         }
@@ -98,6 +99,7 @@ class AppViewModel(private val app: MoneyTrackerApp) : ViewModel() {
     }
 
     fun setSmsDetection(on: Boolean) = viewModelScope.launch { settingsRepo.setSmsDetection(on) }
+    fun setUpiDetection(on: Boolean) = viewModelScope.launch { settingsRepo.setUpiDetection(on) }
 
     fun importPastSms() = viewModelScope.launch {
         val found = PaymentDetector.importPast(app)

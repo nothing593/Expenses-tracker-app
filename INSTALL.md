@@ -12,7 +12,7 @@ not install.
 
 ## 2. Install
 
-1. Open the downloaded `MoneyTracker-v2.4.0.apk`.
+1. Open the downloaded `MoneyTracker-v2.5.0.apk`.
 2. If asked, allow **Install unknown apps** for the app you opened it from (Chrome, Files…).
 3. Tap **Install**. If you already have Money Tracker 2.x from these builds, it updates in place and keeps your data.
 
@@ -32,6 +32,17 @@ If it later shows a warning about Money Tracker, you can choose to keep the app.
 3. **Xiaomi / Redmi / POCO:** in App info → **Other permissions**, also allow **Notification SMS**.
 4. Optional: **Settings → Scan last 90 days** to fill in recent payments for review.
 
+## 5. Allow UPI app notifications (optional)
+
+This catches Google Pay, PhonePe, Paytm, BHIM, CRED, Amazon Pay, MobiKwik, Freecharge and Navi payments,
+including **UPI Lite**, which doesn't send bank SMS.
+
+1. Money Tracker → **⚙ Settings → Read UPI app notifications → Continue**.
+2. Android opens **Notification access**. Turn on **Money Tracker** and confirm.
+3. If it's greyed out, do the **Allow restricted settings** step from section 4 first, then try again.
+
+If a payment shows up as both a bank SMS and a UPI notification, you only get one prompt.
+
 Allow notifications when asked; that's how the "Add it?" prompts reach you.
 
 ## What stays private
@@ -39,7 +50,8 @@ Allow notifications when asked; that's how the "Add it?" prompts reach you.
 - The app has **no internet permission**. Android itself blocks it from sending anything off the phone.
 - **Cloud backup and device transfer are off**, so nothing goes to Google Drive either.
 - Only SMS from bank sender IDs (like `AX-HDFCBK`) are read. Texts from normal phone numbers are skipped.
-- The SMS text is **never saved**, only the amount, merchant, date and last digits of the account.
+- Only notifications from the UPI apps listed above are read. Every other app's notifications are ignored unread.
+- SMS and notification text is **never saved**, only the amount, merchant, date and last digits of the account.
 - Nothing is added without your tap.
 
 Because there is no cloud backup, use **Settings → Export to CSV** now and then, and before reinstalling.
