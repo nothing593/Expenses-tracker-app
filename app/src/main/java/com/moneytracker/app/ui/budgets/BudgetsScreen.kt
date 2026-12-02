@@ -1,6 +1,5 @@
 package com.moneytracker.app.ui.budgets
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -54,6 +53,11 @@ import com.moneytracker.app.data.Category
 import com.moneytracker.app.data.TransactionType
 import com.moneytracker.app.ui.AppViewModel
 import com.moneytracker.app.ui.components.BudgetProgress
+import com.moneytracker.app.ui.components.AnimatedMoneyText
+import com.moneytracker.app.ui.components.enterAnimation
+import com.moneytracker.app.ui.components.pressScale
+import com.moneytracker.app.ui.components.rememberEnterTracker
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.moneytracker.app.ui.components.CategoryIcon
 import com.moneytracker.app.ui.components.CategoryPicker
 import com.moneytracker.app.ui.components.FieldLabel
@@ -87,12 +91,15 @@ fun BudgetsScreen(vm: AppViewModel, settings: AppSettings, @Suppress("UNUSED_PAR
     val categoryBudgets = budgets.mapNotNull { b -> b.category?.let { it to b.limitMinor } }
         .sortedByDescending { (c, limit) -> stats.spentIn(c).toDouble() / limit }
     var editing by remember { mutableStateOf<BudgetEdit?>(null) }
+    val enter = rememberEnterTracker()
+    val fabSource = remember { MutableInteractionSource() }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Budgets", fontWeight = FontWeight.SemiBold) }) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                modifier = Modifier.testTag("fab"),
+                modifier = Modifier.testTag("fab").pressScale(fabSource),
+                interactionSource = fabSource,
                 onClick = { editing = BudgetEdit.ForCategory(null) },
                 icon = { Icon(Icons.Filled.Add, null) },
                 text = { Text("Category budget") },
@@ -112,8 +119,9 @@ fun BudgetsScreen(vm: AppViewModel, settings: AppSettings, @Suppress("UNUSED_PAR
         ) {
             item(span = StaggeredGridItemSpan.FullLine) { MonthSelector(month, vm::setMonth) }
 
-            item(span = StaggeredGridItemSpan.FullLine) {
+            item(key = "overall", span = StaggeredGridItemSpan.FullLine) {
                 SectionCard(
+                    Modifier.enterAnimation(enter, "overall", 0),
                     title = "Monthly budget",
                     action = if (overall != null) "Edit" else null,
                     onAction = { editing = BudgetEdit.Overall },
@@ -128,8 +136,8 @@ fun BudgetsScreen(vm: AppViewModel, settings: AppSettings, @Suppress("UNUSED_PAR
                         FilledTonalButton(onClick = { editing = BudgetEdit.Overall }) { Text("Set monthly budget") }
                     } else {
                         val remaining = overall.limitMinor - stats.expense
-                        Text(
-                            Money.format(stats.expense, currency),
+                        AnimatedMoneyText(
+                            stats.expense, currency,
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
                         )
@@ -184,11 +192,14 @@ fun BudgetsScreen(vm: AppViewModel, settings: AppSettings, @Suppress("UNUSED_PAR
                 }
             }
 
-            categoryBudgets.forEach { (category, limit) ->
+            categoryBudgets.forEachIndexed { i, (category, limit) ->
                 item(key = category.name) {
                     val spent = stats.spentIn(category)
                     val left = limit - spent
-                    SectionCard(Modifier.clickable { editing = BudgetEdit.ForCategory(category) }) {
+                    SectionCard(
+                        Modifier.animateItem().enterAnimation(enter, category.name, i + 1),
+                        onClick = { editing = BudgetEdit.ForCategory(category) },
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CategoryIcon(category)
                             Spacer(Modifier.width(12.dp))

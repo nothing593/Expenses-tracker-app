@@ -60,7 +60,13 @@ import com.moneytracker.app.ui.components.LabeledValue
 import com.moneytracker.app.ui.components.MonthSelector
 import com.moneytracker.app.ui.components.SectionCard
 import com.moneytracker.app.ui.components.ShareBar
-import com.moneytracker.app.ui.components.TransactionRow
+import com.moneytracker.app.ui.components.AnimatedMoneyText
+import com.moneytracker.app.ui.components.TransactionItem
+import com.moneytracker.app.ui.components.enterAnimation
+import com.moneytracker.app.ui.components.pressScale
+import com.moneytracker.app.ui.components.rememberEnterTracker
+import com.moneytracker.app.ui.transactions.rememberDeleteWithUndo
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.moneytracker.app.ui.navigation.LocalSnackbar
 import com.moneytracker.app.ui.navigation.Navigator
 import com.moneytracker.app.ui.navigation.TopLevel
@@ -88,6 +94,9 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
         subs.filter { it.active && Dates.daysUntil(it.nextDueDate) <= 14 }.sortedBy { it.nextDueDate }.take(4)
     }
     val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val enter = rememberEnterTracker()
+    val deleteTx = rememberDeleteWithUndo(vm)
+    val fabSource = remember { MutableInteractionSource() }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -102,7 +111,8 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                modifier = Modifier.testTag("fab"),
+                modifier = Modifier.testTag("fab").pressScale(fabSource),
+                interactionSource = fabSource,
                 onClick = { nav.addTransaction() },
                 icon = { Icon(Icons.Filled.Add, null) },
                 text = { Text("Add") },
@@ -143,8 +153,9 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
             }
 
             // Balance summary
-            item {
+            item(key = "balance") {
                 Card(
+                    modifier = Modifier.enterAnimation(enter, "balance", 0),
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -153,20 +164,19 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                 ) {
                     Column(Modifier.padding(20.dp)) {
                         Text("Balance this month", style = MaterialTheme.typography.labelLarge)
-                        Text(
-                            Money.format(stats.net, currency),
+                        AnimatedMoneyText(
+                            stats.net, currency,
                             style = MaterialTheme.typography.displaySmall,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1,
                         )
                         Spacer(Modifier.height(16.dp))
                         Row {
                             FlowStat(
-                                Modifier.weight(1f), "Income", Money.format(stats.income, currency),
+                                Modifier.weight(1f), "Income", stats.income, currency,
                                 Icons.Filled.ArrowDownward, money.income,
                             )
                             FlowStat(
-                                Modifier.weight(1f), "Expenses", Money.format(stats.expense, currency),
+                                Modifier.weight(1f), "Expenses", stats.expense, currency,
                                 Icons.Filled.ArrowUpward, money.expense,
                             )
                         }
@@ -175,9 +185,9 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
             }
 
             // Budget
-            item {
+            item(key = "budget") {
                 if (overall != null) {
-                    SectionCard(title = "Monthly budget", action = "Manage", onAction = { nav.tab(TopLevel.BUDGETS) }) {
+                    SectionCard(Modifier.enterAnimation(enter, "budget", 1), title = "Monthly budget", action = "Manage", onAction = { nav.tab(TopLevel.BUDGETS) }) {
                         val remaining = overall.limitMinor - stats.expense
                         BudgetProgress(stats.expense, overall.limitMinor)
                         Spacer(Modifier.height(12.dp))
@@ -203,7 +213,7 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                         }
                     }
                 } else {
-                    SectionCard(title = "Monthly budget") {
+                    SectionCard(Modifier.enterAnimation(enter, "budget", 1), title = "Monthly budget") {
                         Text(
                             "Set a monthly spending limit to see how much you can safely spend each day.",
                             style = MaterialTheme.typography.bodyMedium,
@@ -217,8 +227,9 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
 
             // Upcoming bills
             if (upcoming.isNotEmpty()) {
-                item {
+                item(key = "bills") {
                     SectionCard(
+                        Modifier.enterAnimation(enter, "bills", 2),
                         title = "Upcoming bills",
                         action = "See all",
                         onAction = { nav.tab(TopLevel.SUBSCRIPTIONS) },
@@ -249,8 +260,8 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
 
             // Top categories
             if (stats.byCategory.isNotEmpty()) {
-                item {
-                    SectionCard(title = "Top spending", action = "Reports", onAction = { nav.tab(TopLevel.REPORTS) }) {
+                item(key = "top") {
+                    SectionCard(Modifier.enterAnimation(enter, "top", 3), title = "Top spending", action = "Reports", onAction = { nav.tab(TopLevel.REPORTS) }) {
                         stats.byCategory.take(4).forEachIndexed { i, (cat, amount) ->
                             if (i > 0) Spacer(Modifier.height(12.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -272,8 +283,9 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
             }
 
             // Recent
-            item {
+            item(key = "recent") {
                 SectionCard(
+                    Modifier.enterAnimation(enter, "recent", 4),
                     title = "Recent transactions",
                     action = "See all",
                     onAction = { nav.tab(TopLevel.TRANSACTIONS) },
@@ -289,7 +301,8 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                     }
                     recent.forEachIndexed { i, t ->
                         if (i > 0) HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        TransactionRow(t, currency, onClick = { nav.editTransaction(t.id) }, showDate = true)
+                        TransactionItem(t, currency, onEdit = { nav.editTransaction(t.id) }, onDelete = { deleteTx(t) },
+                            showDate = true)
                     }
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { nav.addTransaction(TransactionType.INCOME) }) { Text("Add income") }
@@ -304,7 +317,8 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
 private fun FlowStat(
     modifier: Modifier,
     label: String,
-    value: String,
+    amount: Long,
+    currency: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     tint: Color,
 ) {
@@ -313,8 +327,7 @@ private fun FlowStat(
         Spacer(Modifier.width(6.dp))
         Column {
             Text(label, style = MaterialTheme.typography.labelMedium)
-            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                overflow = TextOverflow.Ellipsis)
+            AnimatedMoneyText(amount, currency, MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
     }
 }

@@ -60,6 +60,8 @@ import com.moneytracker.app.data.TransactionType
 import com.moneytracker.app.ui.AppViewModel
 import com.moneytracker.app.ui.components.CategoryPicker
 import com.moneytracker.app.ui.components.ContentMaxWidth
+import com.moneytracker.app.ui.components.pressScale
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.moneytracker.app.ui.components.DateField
 import com.moneytracker.app.ui.components.FieldLabel
 import com.moneytracker.app.ui.components.PaymentPicker
@@ -126,7 +128,13 @@ fun SubscriptionEditScreen(vm: AppViewModel, settings: AppSettings, nav: Navigat
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Button(onClick = ::save, enabled = loaded, modifier = Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth().height(52.dp)) {
+                    val saveSource = remember { MutableInteractionSource() }
+                    Button(
+                        onClick = ::save,
+                        enabled = loaded,
+                        interactionSource = saveSource,
+                        modifier = Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth().height(52.dp).pressScale(saveSource),
+                    ) {
                         Text("Save", style = MaterialTheme.typography.titleMedium)
                     }
                 }

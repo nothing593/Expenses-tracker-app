@@ -5,8 +5,13 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -37,6 +42,14 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(1500)
     }
 
+    /** Neighbouring tabs stay composed for smooth swiping, so pick the button that's actually on screen. */
+    private fun clickVisibleFab() {
+        val width = compose.onRoot().fetchSemanticsNode().size.width
+        val fabs = compose.onAllNodesWithTag("fab")
+        val index = fabs.fetchSemanticsNodes().indexOfFirst { it.boundsInRoot.left >= 0f && it.boundsInRoot.right <= width }
+        fabs[index].performClick()
+    }
+
     private fun capture(prefix: String, tabs: List<String>, extra: (() -> Unit)? = null) {
         val app = ApplicationProvider.getApplicationContext<MoneyTrackerApp>()
         runBlocking { app.container.repository.loadSampleData() }
@@ -57,7 +70,7 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
     fun smallPhone() = capture("small_phone", listOf("History", "Reports", "Budgets", "Bills")) {
         tab("Bills")
-        compose.onNodeWithTag("fab").performClick()
+        clickVisibleFab()
         compose.mainClock.advanceTimeBy(1000)
         compose.onRoot().captureRoboImage("screenshots/small_phone_add_bill.png")
     }
@@ -65,9 +78,51 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w411dp-h914dp-xxhdpi")
     fun tallPhone() = capture("tall_phone", listOf("Reports")) {
         tab("Home")
-        compose.onNodeWithTag("fab").performClick()
+        clickVisibleFab()
         compose.mainClock.advanceTimeBy(1000)
         compose.onRoot().captureRoboImage("screenshots/tall_phone_add_expense.png")
+    }
+
+    /** Swipe between tabs with a finger, long-press a transaction, and mark a bill paid. */
+    @Test @Config(qualifiers = "w393dp-h852dp-xxhdpi")
+    fun gestures() {
+        val app = ApplicationProvider.getApplicationContext<MoneyTrackerApp>()
+        runBlocking { app.container.repository.loadSampleData() }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.mainClock.advanceTimeBy(1500)
+            // Swipe right-to-left: Home -> History
+            compose.onRoot().performTouchInput { swipeLeft(startX = right - 20f, endX = left + 20f, durationMillis = 250) }
+            compose.mainClock.advanceTimeBy(1500)
+            compose.onNode(hasText("Transactions")).assertExists()
+            compose.onRoot().captureRoboImage("screenshots/gesture_swiped_to_history.png")
+
+            // Long-press the first transaction row
+            compose.onAllNodes(hasText("Swiggy order", substring = true)).onFirst().performTouchInput { longClick() }
+            compose.mainClock.advanceTimeBy(800)
+            compose.onNode(hasText("Delete")).assertExists()
+            compose.onRoot().captureRoboImage("screenshots/gesture_long_press_menu.png")
+            compose.onNode(hasText("Delete")).performClick()
+            compose.mainClock.advanceTimeBy(800)
+
+            // Swipe back left-to-right: History -> Home
+            compose.onRoot().performTouchInput { swipeRight(startX = left + 20f, endX = right - 20f, durationMillis = 250) }
+            compose.mainClock.advanceTimeBy(1500)
+            compose.onNode(hasText("Money Tracker")).assertExists()
+
+            // Mark a bill paid and catch the check mark animation
+            tab("Bills")
+            compose.mainClock.autoAdvance = false
+            compose.onAllNodes(hasText("Paid")).onFirst().performClick()
+            // The payment is saved on a background thread; wait in real time without letting
+            // the animation clock run past the short-lived check mark.
+            var tries = 0
+            while (compose.onAllNodes(hasText("Jio Fiber paid")).fetchSemanticsNodes().isEmpty() && tries++ < 200) {
+                Thread.sleep(25)
+                compose.mainClock.advanceTimeByFrame()
+            }
+            compose.mainClock.advanceTimeBy(600)
+            compose.onRoot().captureRoboImage("screenshots/gesture_bill_paid_check.png")
+        }
     }
 
     @Test @Config(qualifiers = "w411dp-h914dp-night-xxhdpi")

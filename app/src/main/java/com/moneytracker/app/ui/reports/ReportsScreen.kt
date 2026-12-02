@@ -45,6 +45,9 @@ import com.moneytracker.app.ui.components.ChartSlice
 import com.moneytracker.app.ui.components.DonutChart
 import com.moneytracker.app.ui.components.EmptyState
 import com.moneytracker.app.ui.components.LabeledValue
+import com.moneytracker.app.ui.components.LabeledMoney
+import com.moneytracker.app.ui.components.enterAnimation
+import com.moneytracker.app.ui.components.rememberEnterTracker
 import com.moneytracker.app.ui.components.MonthSelector
 import com.moneytracker.app.ui.components.SectionCard
 import com.moneytracker.app.ui.navigation.LocalSnackbar
@@ -74,6 +77,7 @@ fun ReportsScreen(vm: AppViewModel, settings: AppSettings, @Suppress("UNUSED_PAR
     val trend = remember(transactions, month) { (5 downTo 0).map { transactions.statsFor(month.minusMonths(it.toLong())) } }
     var selectedDay by remember(month) { mutableStateOf<Int?>(null) }
     var selectedMonth by remember(month) { mutableStateOf<Int?>(null) }
+    val enter = rememberEnterTracker()
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Reports", fontWeight = FontWeight.SemiBold) }) },
@@ -91,16 +95,15 @@ fun ReportsScreen(vm: AppViewModel, settings: AppSettings, @Suppress("UNUSED_PAR
         ) {
             item(span = StaggeredGridItemSpan.FullLine) { MonthSelector(month, vm::setMonth) }
 
-            item {
-                SectionCard(title = "Overview") {
+            item(key = "overview") {
+                SectionCard(Modifier.enterAnimation(enter, "overview", 0), title = "Overview") {
                     Row {
-                        LabeledValue("Spent", Money.format(stats.expense, currency), modifier = Modifier.weight(1f))
-                        LabeledValue("Earned", Money.format(stats.income, currency), color = money.income,
-                            modifier = Modifier.weight(1f))
+                        LabeledMoney("Spent", stats.expense, currency, modifier = Modifier.weight(1f))
+                        LabeledMoney("Earned", stats.income, currency, color = money.income, modifier = Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(12.dp))
                     Row {
-                        LabeledValue("Avg. per day", Money.format(stats.averageDaily, currency), modifier = Modifier.weight(1f))
+                        LabeledMoney("Avg. per day", stats.averageDaily, currency, modifier = Modifier.weight(1f), whole = true)
                         val rate = if (stats.income > 0) (stats.net * 100 / stats.income) else null
                         LabeledValue(
                             "Saved",
@@ -130,15 +133,15 @@ fun ReportsScreen(vm: AppViewModel, settings: AppSettings, @Suppress("UNUSED_PAR
             }
 
             if (stats.expense == 0L) {
-                item {
-                    SectionCard {
+                item(key = "empty") {
+                    SectionCard(Modifier.enterAnimation(enter, "empty", 1)) {
                         EmptyState(Icons.Filled.PieChart, "No expenses this month",
                             "Charts appear here once you add expenses for ${Dates.monthYear(month)}.")
                     }
                 }
             } else {
-                item {
-                    SectionCard(title = "Where your money went") {
+                item(key = "donut") {
+                    SectionCard(Modifier.enterAnimation(enter, "donut", 1), title = "Where your money went") {
                         val top = stats.byCategory.take(6)
                         val rest = stats.byCategory.drop(6).sumOf { it.second }
                         val slices = top.map { ChartSlice(it.first.label, it.second, it.first.color) } +
@@ -162,8 +165,8 @@ fun ReportsScreen(vm: AppViewModel, settings: AppSettings, @Suppress("UNUSED_PAR
                     }
                 }
 
-                item {
-                    SectionCard(title = "Daily spending") {
+                item(key = "daily") {
+                    SectionCard(Modifier.enterAnimation(enter, "daily", 2), title = "Daily spending") {
                         val day = selectedDay
                         Text(
                             if (day != null) "${day + 1} ${Dates.shortMonth(month)}: ${Money.format(stats.dailyExpense[day], currency)}"
@@ -183,8 +186,8 @@ fun ReportsScreen(vm: AppViewModel, settings: AppSettings, @Suppress("UNUSED_PAR
                 }
             }
 
-            item {
-                SectionCard(title = "Last 6 months") {
+            item(key = "trend") {
+                SectionCard(Modifier.enterAnimation(enter, "trend", 3), title = "Last 6 months") {
                     val sel = selectedMonth
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Legend(money.income, "Income")
@@ -213,8 +216,8 @@ fun ReportsScreen(vm: AppViewModel, settings: AppSettings, @Suppress("UNUSED_PAR
             }
 
             if (stats.expense > 0) {
-                item {
-                    SectionCard(title = "By payment method") {
+                item(key = "methods") {
+                    SectionCard(Modifier.enterAnimation(enter, "methods", 4), title = "By payment method") {
                         val byMethod = stats.transactions.filter { it.type == TransactionType.EXPENSE }
                             .groupBy { it.paymentMethod }
                             .map { (m, l) -> m to l.sumOf { it.amountMinor } }

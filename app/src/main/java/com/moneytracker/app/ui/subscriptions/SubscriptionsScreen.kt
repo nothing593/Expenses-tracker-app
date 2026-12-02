@@ -60,7 +60,12 @@ import com.moneytracker.app.ui.AppViewModel
 import com.moneytracker.app.ui.components.CategoryIcon
 import com.moneytracker.app.ui.components.ContentMaxWidth
 import com.moneytracker.app.ui.components.EmptyState
-import com.moneytracker.app.ui.components.LabeledValue
+import com.moneytracker.app.ui.components.LabeledMoney
+import com.moneytracker.app.ui.components.enterAnimation
+import com.moneytracker.app.ui.components.pressScale
+import com.moneytracker.app.ui.components.rememberEnterTracker
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.lazy.itemsIndexed
 import com.moneytracker.app.ui.navigation.LocalSnackbar
 import com.moneytracker.app.ui.navigation.Navigator
 import com.moneytracker.app.ui.theme.LocalMoneyColors
@@ -77,6 +82,9 @@ fun SubscriptionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator)
     val monthly = active.sumOf { it.cycle.monthlyEquivalent(it.amountMinor) }
     val yearly = active.sumOf { it.cycle.yearlyEquivalent(it.amountMinor) }
 
+    val enter = rememberEnterTracker()
+    val fabSource = remember { MutableInteractionSource() }
+
     // Ask for notification permission once there is something to remind about.
     val context = LocalContext.current
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -90,7 +98,8 @@ fun SubscriptionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator)
         topBar = { TopAppBar(title = { Text("Bills & subscriptions", fontWeight = FontWeight.SemiBold) }) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                modifier = Modifier.testTag("fab"),
+                modifier = Modifier.testTag("fab").pressScale(fabSource),
+                interactionSource = fabSource,
                 onClick = nav::addSubscription,
                 icon = { Icon(Icons.Filled.Add, null) },
                 text = { Text("Add bill") },
@@ -115,8 +124,9 @@ fun SubscriptionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator)
                     }
                     return@LazyColumn
                 }
-                item {
+                item(key = "summary") {
                     Card(
+                        modifier = Modifier.enterAnimation(enter, "summary", 0),
                         shape = RoundedCornerShape(24.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
@@ -124,23 +134,23 @@ fun SubscriptionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator)
                         ),
                     ) {
                         Row(Modifier.fillMaxWidth().padding(20.dp)) {
-                            LabeledValue("Per month", Money.formatWhole(monthly, currency), modifier = Modifier.weight(1f))
-                            LabeledValue("Per year", Money.formatWhole(yearly, currency), modifier = Modifier.weight(1f))
-                            LabeledValue("Active", active.size.toString())
+                            LabeledMoney("Per month", monthly, currency, modifier = Modifier.weight(1f), whole = true)
+                            LabeledMoney("Per year", yearly, currency, modifier = Modifier.weight(1f), whole = true)
+                            com.moneytracker.app.ui.components.LabeledValue("Active", active.size.toString())
                         }
                     }
                 }
-                items(active, key = { it.id }) { s ->
-                    SubscriptionCard(s, currency, onClick = { nav.editSubscription(s.id) }, onPaid = { vm.markPaid(s) },
+                itemsIndexed(active, key = { _, it -> it.id }) { i, s ->
+                    SubscriptionCard(s, currency, Modifier.animateItem().enterAnimation(enter, s.id, i + 1), onClick = { nav.editSubscription(s.id) }, onPaid = { vm.markPaid(s) },
                         onToggle = { vm.toggleSubscription(s) }, onDelete = { vm.deleteSubscription(s) })
                 }
                 if (paused.isNotEmpty()) {
-                    item {
+                    item(key = "paused") {
                         Text("Paused", style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
                     }
                     items(paused, key = { it.id }) { s ->
-                        SubscriptionCard(s, currency, onClick = { nav.editSubscription(s.id) }, onPaid = null,
+                        SubscriptionCard(s, currency, Modifier.animateItem(), onClick = { nav.editSubscription(s.id) }, onPaid = null,
                             onToggle = { vm.toggleSubscription(s) }, onDelete = { vm.deleteSubscription(s) })
                     }
                 }
@@ -153,6 +163,7 @@ fun SubscriptionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator)
 private fun SubscriptionCard(
     s: SubscriptionEntity,
     currency: String,
+    modifier: Modifier,
     onClick: () -> Unit,
     onPaid: (() -> Unit)?,
     onToggle: () -> Unit,
@@ -161,11 +172,14 @@ private fun SubscriptionCard(
     val money = LocalMoneyColors.current
     val days = Dates.daysUntil(s.nextDueDate)
     var menu by remember { mutableStateOf(false) }
+    val cardSource = remember { MutableInteractionSource() }
+    val paidSource = remember { MutableInteractionSource() }
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.fillMaxWidth().alpha(if (s.active) 1f else 0.6f),
+        interactionSource = cardSource,
+        modifier = modifier.fillMaxWidth().pressScale(cardSource, 0.97f).alpha(if (s.active) 1f else 0.6f),
     ) {
         Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             CategoryIcon(s.category)
@@ -190,7 +204,9 @@ private fun SubscriptionCard(
                 }
             }
             if (onPaid != null) {
-                FilledTonalButton(onClick = onPaid) { Text("Paid") }
+                FilledTonalButton(onClick = onPaid, interactionSource = paidSource, modifier = Modifier.pressScale(paidSource)) {
+                    Text("Paid")
+                }
             }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More options") }

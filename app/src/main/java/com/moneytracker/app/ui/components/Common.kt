@@ -1,5 +1,19 @@
 package com.moneytracker.app.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,28 +74,45 @@ fun SectionCard(
     action: String? = null,
     onAction: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(16.dp),
+    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        if (title != null) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f).padding(vertical = 8.dp),
-                )
-                if (action != null && onAction != null) TextButton(onClick = onAction) { Text(action) }
-            }
-        }
-        Column(Modifier.padding(contentPadding)) { content() }
+    val shape = RoundedCornerShape(20.dp)
+    val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    val body: @Composable ColumnScope.() -> Unit = {
+        SectionCardBody(title, action, onAction, contentPadding, content)
     }
+    if (onClick != null) {
+        val source = remember { MutableInteractionSource() }
+        Card(onClick, modifier.fillMaxWidth().pressScale(source, 0.97f), shape = shape, colors = colors,
+            interactionSource = source, content = body)
+    } else {
+        Card(modifier.fillMaxWidth(), shape = shape, colors = colors, content = body)
+    }
+}
+
+@Composable
+private fun ColumnScope.SectionCardBody(
+    title: String?,
+    action: String?,
+    onAction: (() -> Unit)?,
+    contentPadding: PaddingValues,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (title != null) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+            )
+            if (action != null && onAction != null) TextButton(onClick = onAction) { Text(action) }
+        }
+    }
+    Column(Modifier.padding(contentPadding)) { content() }
 }
 
 @Composable
@@ -102,13 +133,25 @@ fun MonthSelector(month: YearMonth, onChange: (YearMonth) -> Unit, modifier: Mod
         IconButton(onClick = { onChange(month.minusMonths(1)) }) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous month")
         }
-        Text(
-            Dates.monthYear(month),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
+        AnimatedContent(
+            targetState = month,
+            transitionSpec = {
+                val forward = targetState > initialState
+                (slideInHorizontally(tween(280, easing = Motion.EmphasizedDecelerate)) { if (forward) it / 3 else -it / 3 } +
+                    fadeIn(tween(200))) togetherWith
+                    (slideOutHorizontally(tween(200)) { if (forward) -it / 3 else it / 3 } + fadeOut(tween(150)))
+            },
             modifier = Modifier.weight(1f),
-        )
-        if (month != current) {
+            label = "month",
+        ) { m ->
+            Text(
+                Dates.monthYear(m),
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        AnimatedVisibility(month != current, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
             TextButton(onClick = { onChange(current) }) { Text("This month") }
         }
         IconButton(onClick = { onChange(month.plusMonths(1)) }, enabled = month < current) {
@@ -162,8 +205,9 @@ fun BudgetProgress(spent: Long, limit: Long, modifier: Modifier = Modifier) {
         ratio >= 0.8f -> money.warning
         else -> MaterialTheme.colorScheme.primary
     }
+    val fill = animatedFraction(ratio.coerceIn(0f, 1f))
     LinearProgressIndicator(
-        progress = { ratio.coerceIn(0f, 1f) },
+        progress = { fill },
         modifier = modifier.fillMaxWidth().height(8.dp),
         color = color,
         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -191,8 +235,9 @@ fun LabeledValue(label: String, value: String, color: Color = Color.Unspecified,
 /** Neutral bar showing a share of a total (no warning colors). */
 @Composable
 fun ShareBar(value: Long, total: Long, color: Color = MaterialTheme.colorScheme.primary, modifier: Modifier = Modifier) {
+    val fill = animatedFraction(if (total > 0) (value.toFloat() / total).coerceIn(0f, 1f) else 0f)
     LinearProgressIndicator(
-        progress = { if (total > 0) (value.toFloat() / total).coerceIn(0f, 1f) else 0f },
+        progress = { fill },
         modifier = modifier.fillMaxWidth().height(6.dp),
         color = color,
         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -200,4 +245,12 @@ fun ShareBar(value: Long, total: Long, color: Color = MaterialTheme.colorScheme.
         gapSize = 0.dp,
         drawStopIndicator = {},
     )
+}
+
+/** Animates from 0 on first appearance, then smoothly to each new value. */
+@Composable
+fun animatedFraction(target: Float): Float {
+    val anim = remember { Animatable(0f) }
+    LaunchedEffect(target) { anim.animateTo(target, tween(700, easing = Motion.EmphasizedDecelerate)) }
+    return anim.value
 }

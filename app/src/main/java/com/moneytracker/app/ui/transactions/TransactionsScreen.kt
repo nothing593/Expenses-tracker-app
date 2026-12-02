@@ -1,6 +1,5 @@
 package com.moneytracker.app.ui.transactions
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +17,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.DropdownMenu
@@ -30,22 +28,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,19 +51,22 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moneytracker.app.data.AppSettings
 import com.moneytracker.app.data.Category
-import com.moneytracker.app.data.TransactionEntity
 import com.moneytracker.app.data.TransactionType
 import com.moneytracker.app.ui.AppViewModel
 import com.moneytracker.app.ui.components.ContentMaxWidth
 import com.moneytracker.app.ui.components.EmptyState
 import com.moneytracker.app.ui.components.MonthSelector
-import com.moneytracker.app.ui.components.TransactionRow
+import com.moneytracker.app.ui.components.TransactionItem
+import com.moneytracker.app.ui.components.enterAnimation
+import com.moneytracker.app.ui.components.pressScale
+import com.moneytracker.app.ui.components.rememberEnterTracker
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.lazy.itemsIndexed
 import com.moneytracker.app.ui.navigation.LocalSnackbar
 import com.moneytracker.app.ui.navigation.Navigator
 import com.moneytracker.app.ui.theme.LocalMoneyColors
 import com.moneytracker.app.util.Dates
 import com.moneytracker.app.util.Money
-import kotlinx.coroutines.launch
 import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,7 +76,6 @@ fun TransactionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) 
     val month by vm.month.collectAsStateWithLifecycle()
     val currency = settings.currencyCode
     val snackbar = LocalSnackbar.current
-    val scope = rememberCoroutineScope()
     val money = LocalMoneyColors.current
 
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -105,14 +99,9 @@ fun TransactionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) 
     val spent = filtered.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountMinor }
     val earned = filtered.filter { it.type == TransactionType.INCOME }.sumOf { it.amountMinor }
 
-    fun delete(t: TransactionEntity) {
-        vm.deleteTransaction(t)
-        scope.launch {
-            snackbar.currentSnackbarData?.dismiss()
-            val r = snackbar.showSnackbar("Transaction deleted", "Undo", duration = SnackbarDuration.Short)
-            if (r == SnackbarResult.ActionPerformed) vm.restoreTransaction(t)
-        }
-    }
+    val delete = rememberDeleteWithUndo(vm)
+    val enter = rememberEnterTracker()
+    val fabSource = remember { MutableInteractionSource() }
 
     Scaffold(
         topBar = {
@@ -152,7 +141,11 @@ fun TransactionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) 
             }
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { nav.addTransaction() }, modifier = Modifier.testTag("fab")) { Icon(Icons.Filled.Add, "Add transaction") }
+            FloatingActionButton(
+                onClick = { nav.addTransaction() },
+                modifier = Modifier.testTag("fab").pressScale(fabSource),
+                interactionSource = fabSource,
+            ) { Icon(Icons.Filled.Add, "Add transaction") }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -205,6 +198,12 @@ fun TransactionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) 
                             Text("   Earned ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(Money.format(earned, currency), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = money.income)
                         }
+                        Text(
+                            "Tip: long-press a transaction to edit or delete it",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
                     }
                 }
                 if (all != null && filtered.isEmpty()) {
@@ -217,11 +216,15 @@ fun TransactionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) 
                         )
                     }
                 }
+                var row = 0
                 grouped.forEach { (date, list) ->
+                    val headerIndex = row++
                     item(key = "h$date") {
                         val dayExpense = list.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amountMinor }
                         Row(
-                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                            Modifier.animateItem(fadeInSpec = null)
+                                .enterAnimation(enter, "h$date", headerIndex)
+                                .fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(Dates.relativeDay(date), style = MaterialTheme.typography.labelLarge,
@@ -230,38 +233,18 @@ fun TransactionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) 
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    items(list, key = { it.id }) { t ->
-                        SwipeToDelete(onDelete = { delete(t) }) {
-                            TransactionRow(t, currency, onClick = { nav.editTransaction(t.id) })
-                        }
+                    val firstIndex = row
+                    row += list.size
+                    itemsIndexed(list, key = { _, t -> t.id }) { i, t ->
+                        TransactionItem(
+                            t, currency,
+                            onEdit = { nav.editTransaction(t.id) },
+                            onDelete = { delete(t) },
+                            modifier = Modifier.animateItem(fadeInSpec = null).enterAnimation(enter, t.id, firstIndex + i),
+                        )
                     }
                 }
             }
         }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit) {
-    val state = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            if (value == SwipeToDismissBoxValue.EndToStart) { onDelete(); true } else false
-        },
-        positionalThreshold = { it * 0.4f },
-    )
-    SwipeToDismissBox(
-        state = state,
-        enableDismissFromStartToEnd = false,
-        backgroundContent = {
-            Box(
-                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 24.dp),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Icon(Icons.Filled.Delete, "Delete", tint = MaterialTheme.colorScheme.onErrorContainer)
-            }
-        },
-    ) {
-        Box(Modifier.background(MaterialTheme.colorScheme.background)) { content() }
     }
 }

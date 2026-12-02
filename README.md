@@ -9,7 +9,9 @@ A fast, offline expense tracker for Android, built with Kotlin and Jetpack Compo
 
 ## Features
 
-- **Quick add/edit**: expense or income, amount, category, date (Today/Yesterday shortcuts), payment method (UPI, cash, card, bank) and a note. Tap any transaction to edit it; swipe left to delete, with Undo.
+- **Swipe between tabs**: the page follows your finger; tapping a tab slides the same way. Back returns to Home.
+- **Quick add/edit**: expense or income, amount, category, date (Today/Yesterday shortcuts), payment method (UPI, cash, card, bank) and a note. Tap a transaction to edit it; long-press for Edit / Delete (with Undo).
+- **Motion**: numbers count up, cards and list items slide in, forms slide up from the bottom, buttons give press feedback, and saving or paying a bill shows an animated check mark with a haptic tick. Animations follow the system "Remove animations" setting.
 - **History**: grouped by day with daily totals; search notes, categories and amounts across all months; filter by type and category.
 - **Budgets**: an overall monthly budget and per-category budgets, with a safe-to-spend-per-day figure and a month-end projection.
 - **Reports**: category donut, daily spending chart (tap a bar), last 6 months income vs expenses, payment-method split, and a comparison with the same period last month.

@@ -48,9 +48,16 @@ class AppViewModel(private val app: MoneyTrackerApp) : ViewModel() {
     val messages: SharedFlow<String> = _messages
     private fun toast(msg: String) { _messages.tryEmit(msg) }
 
+    /** Confirmations shown with the animated check mark. */
+    private val _successes = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val successes: SharedFlow<String> = _successes
+
     // Transactions
     suspend fun transaction(id: Long) = repo.transaction(id)
-    fun saveTransaction(t: TransactionEntity) = viewModelScope.launch { repo.saveTransaction(t) }
+    fun saveTransaction(t: TransactionEntity) = viewModelScope.launch {
+        repo.saveTransaction(t)
+        _successes.tryEmit(if (t.id == 0L) "Saved" else "Updated")
+    }
     fun deleteTransaction(t: TransactionEntity) = viewModelScope.launch { repo.deleteTransaction(t) }
     fun restoreTransaction(t: TransactionEntity) = viewModelScope.launch { repo.restoreTransaction(t) }
 
@@ -60,13 +67,16 @@ class AppViewModel(private val app: MoneyTrackerApp) : ViewModel() {
 
     // Subscriptions
     suspend fun subscription(id: Long) = repo.subscription(id)
-    fun saveSubscription(s: SubscriptionEntity) = viewModelScope.launch { repo.saveSubscription(s) }
+    fun saveSubscription(s: SubscriptionEntity) = viewModelScope.launch {
+        repo.saveSubscription(s)
+        _successes.tryEmit("Bill saved")
+    }
     fun deleteSubscription(s: SubscriptionEntity) = viewModelScope.launch { repo.deleteSubscription(s) }
     fun toggleSubscription(s: SubscriptionEntity) =
         viewModelScope.launch { repo.saveSubscription(s.copy(active = !s.active)) }
     fun markPaid(s: SubscriptionEntity) = viewModelScope.launch {
         repo.markSubscriptionPaid(s)
-        toast("${s.name} logged as paid")
+        _successes.tryEmit("${s.name} paid")
     }
 
     // Settings
