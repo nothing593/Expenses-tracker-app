@@ -133,6 +133,7 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
     val all by vm.transactions.collectAsStateWithLifecycle()
     val budgets by vm.budgets.collectAsStateWithLifecycle()
     val subs by vm.subscriptions.collectAsStateWithLifecycle()
+    val pending by vm.pending.collectAsStateWithLifecycle()
     val month by vm.month.collectAsStateWithLifecycle()
     val currency = settings.currencyCode
     val snackbar = LocalSnackbar.current
@@ -282,6 +283,28 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                         FallingCoin(coin.value, Modifier.align(Alignment.TopCenter).padding(top = 20.dp))
                     }
                     SpeechBubble(bubble, Modifier.align(Alignment.TopEnd).padding(end = 128.dp, top = 4.dp).widthIn(max = 210.dp))
+                }
+            }
+
+            if (pending.isNotEmpty()) {
+                item(key = "review", span = StaggeredGridItemSpan.FullLine) {
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .graphicsLayer { rotationZ = 1f }
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(Vibe.Coral)
+                            .border(1.5.dp, Vibe.Ink, RoundedCornerShape(22.dp))
+                            .clickable(onClick = nav::review)
+                            .padding(horizontal = 18.dp, vertical = 14.dp)
+                            .testTag("review_card"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            serifRich(if (pending.size == 1) "*1* payment spotted in your SMS" else "*${pending.size}* payments spotted in your SMS"),
+                            fontFamily = SerifFamily, fontSize = 22.sp, color = Vibe.Cream, modifier = Modifier.weight(1f),
+                        )
+                        Text("Review ›", color = Vibe.Cream, fontWeight = FontWeight.Black)
+                    }
                 }
             }
 

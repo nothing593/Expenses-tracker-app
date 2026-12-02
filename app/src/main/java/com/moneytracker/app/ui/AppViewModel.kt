@@ -9,6 +9,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.moneytracker.app.MoneyTrackerApp
 import com.moneytracker.app.data.AppSettings
 import com.moneytracker.app.data.BudgetEntity
+import com.moneytracker.app.data.PendingPayment
+import com.moneytracker.app.sms.PaymentDetector
 import com.moneytracker.app.data.SubscriptionEntity
 import com.moneytracker.app.data.ThemeMode
 import com.moneytracker.app.data.TransactionEntity
@@ -40,6 +42,9 @@ class AppViewModel(private val app: MoneyTrackerApp) : ViewModel() {
     val subscriptions: StateFlow<List<SubscriptionEntity>> = repo.subscriptions
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    val pending: StateFlow<List<PendingPayment>> = repo.pending
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     private val _month = MutableStateFlow(YearMonth.now())
     val month: StateFlow<YearMonth> = _month.asStateFlow()
     fun setMonth(m: YearMonth) { _month.value = m }
@@ -64,6 +69,40 @@ class AppViewModel(private val app: MoneyTrackerApp) : ViewModel() {
     }
     fun deleteTransaction(t: TransactionEntity) = viewModelScope.launch { repo.deleteTransaction(t) }
     fun restoreTransaction(t: TransactionEntity) = viewModelScope.launch { repo.restoreTransaction(t) }
+
+    // Detected payments
+    suspend fun pendingPayment(id: Long) = repo.pendingPayment(id)
+
+    fun confirmDetected(id: Long, edited: TransactionEntity? = null) = viewModelScope.launch {
+        val p = repo.pendingPayment(id)
+        if (repo.confirmDetected(id, edited) != null) {
+            PaymentDetector.cancelPrompt(app, id)
+            p?.let { _added.tryEmit(edited ?: TransactionEntity(type = it.type, amountMinor = it.amountMinor, category = it.category,
+                note = it.merchant, date = java.time.LocalDate.now(), paymentMethod = it.method)) }
+        }
+    }
+
+    fun confirmAllDetected() = viewModelScope.launch {
+        val ids = pending.value.map { it.id }
+        ids.forEach { repo.confirmDetected(it); PaymentDetector.cancelPrompt(app, it) }
+        if (ids.isNotEmpty()) _successes.tryEmit("${ids.size} added")
+    }
+
+    fun ignoreDetected(id: Long) = viewModelScope.launch {
+        repo.ignoreDetected(id)
+        PaymentDetector.cancelPrompt(app, id)
+    }
+
+    fun ignoreAllDetected() = viewModelScope.launch {
+        pending.value.forEach { repo.ignoreDetected(it.id); PaymentDetector.cancelPrompt(app, it.id) }
+    }
+
+    fun setSmsDetection(on: Boolean) = viewModelScope.launch { settingsRepo.setSmsDetection(on) }
+
+    fun importPastSms() = viewModelScope.launch {
+        val found = PaymentDetector.importPast(app)
+        toast(if (found == 0) "No new bank payments found in the last 90 days" else "Found $found payments to review")
+    }
 
     // Budgets
     fun setBudget(key: String, limitMinor: Long) = viewModelScope.launch { repo.setBudget(key, limitMinor) }

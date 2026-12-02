@@ -13,6 +13,7 @@ A fast, offline expense tracker for Android, built with Kotlin and Jetpack Compo
 - **Penny, your spending buddy**: sits on the hero card, changes colour, shape and face with your budget pace, catches a coin when you add an expense, jumps for income, and quips about your real numbers when tapped.
 - **Loud home screen**: giant odometer-rolling balance, the month name printed huge across the card, crossing ticker bands of categories and upcoming bills, overlapping sticker tiles, and cards that tilt under your finger.
 - **Extras**: a streak for days spent within your daily budget, and confetti when you finish a month under budget.
+- **Auto-detect payments from bank SMS**: on-device parsing of HDFC, SBI, ICICI, Axis, Kotak and similar formats. Each payment arrives as an "Add it?" notification (Add / Ignore) or waits in a review list; categories are guessed from the merchant and learned from your choices. Credits (salary, refunds, UPI received) become income. Optional one-time scan of the last 90 days. See [INSTALL.md](INSTALL.md) for installing and allowing SMS access.
 - **Swipe between tabs**: the page follows your finger; tapping a tab slides the same way. Back returns to Home.
 - **Quick add/edit**: expense or income, amount, category, date (Today/Yesterday shortcuts), payment method (UPI, cash, card, bank) and a note. Tap a transaction to edit it; long-press for Edit / Delete (with Undo).
 - **Motion**: numbers count up, cards and list items slide in, forms slide up from the bottom, buttons give press feedback, and saving or paying a bill shows an animated check mark with a haptic tick. Animations follow the system "Remove animations" setting.
@@ -23,7 +24,7 @@ A fast, offline expense tracker for Android, built with Kotlin and Jetpack Compo
 - **Settings**: light, dark or system theme; optional Material You colors; 9 currencies; CSV export and import (backup and restore); sample data; delete all data.
 - **Works on every screen**: edge-to-edge with correct status bar, navigation bar and keyboard insets. Phones use a bottom bar; tablets, foldables and landscape use a side rail with multi-column cards.
 
-Data is stored on the device in a Room (SQLite) database and is included in Android's backup.
+**Privacy:** the app has no internet permission, so Android blocks it from sending anything anywhere. Cloud backup and device transfer are disabled. Bank SMS are parsed on the phone; the message text is never stored. Data lives in a local Room (SQLite) database; export to CSV for your own backups.
 
 ## Build
 

@@ -77,8 +77,9 @@ fun TransactionEditScreen(
     nav: Navigator,
     id: Long?,
     initialType: TransactionType,
+    pendingId: Long? = null,
 ) {
-    var loaded by rememberSaveable { mutableStateOf(id == null) }
+    var loaded by rememberSaveable { mutableStateOf(id == null && pendingId == null) }
     var existing by remember { mutableStateOf<TransactionEntity?>(null) }
     var type by rememberSaveable { mutableStateOf(initialType) }
     var amount by rememberSaveable { mutableStateOf("") }
@@ -88,6 +89,16 @@ fun TransactionEditScreen(
     var note by rememberSaveable { mutableStateOf("") }
     var showError by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+
+    // Opened from a detected bank payment: start with what the SMS told us.
+    LaunchedEffect(pendingId) {
+        if (pendingId == null || loaded) return@LaunchedEffect
+        val p = vm.pendingPayment(pendingId) ?: run { nav.back(); return@LaunchedEffect }
+        type = p.type; amount = Money.toInput(p.amountMinor); category = p.category; note = p.merchant
+        payment = p.method
+        date = java.time.Instant.ofEpochMilli(p.receivedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        loaded = true
+    }
 
     LaunchedEffect(id) {
         if (id == null) return@LaunchedEffect
@@ -112,10 +123,9 @@ fun TransactionEditScreen(
         showError = true
         val minor = Money.parse(amount) ?: return
         val base = existing ?: TransactionEntity(type = type, amountMinor = minor, category = category, date = date)
-        vm.saveTransaction(
-            base.copy(type = type, amountMinor = minor, category = category, date = date, paymentMethod = payment,
-                note = note.trim())
-        )
+        val result = base.copy(type = type, amountMinor = minor, category = category, date = date, paymentMethod = payment,
+            note = note.trim())
+        if (pendingId != null) vm.confirmDetected(pendingId, result) else vm.saveTransaction(result)
         nav.back()
     }
 
@@ -126,6 +136,7 @@ fun TransactionEditScreen(
                 title = {
                     Text(
                         when {
+                            pendingId != null -> "Add detected payment"
                             id != null -> "Edit transaction"
                             type == TransactionType.EXPENSE -> "Add expense"
                             else -> "Add income"

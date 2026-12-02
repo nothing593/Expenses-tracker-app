@@ -2,7 +2,7 @@ package com.moneytracker.app.data
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.AttachMoney
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Flight
@@ -60,7 +60,7 @@ enum class Category(
     INTEREST("Interest & Returns", TransactionType.INCOME, Icons.Filled.Savings, Color(0xFF558B2F)),
     GIFT_RECEIVED("Gifts Received", TransactionType.INCOME, Icons.Filled.Redeem, Color(0xFFAD1457)),
     REFUND("Refund", TransactionType.INCOME, Icons.Filled.Replay, Color(0xFF5E8C3A)),
-    OTHER_INCOME("Other Income", TransactionType.INCOME, Icons.Filled.AttachMoney, Color(0xFF546E7A));
+    OTHER_INCOME("Other Income", TransactionType.INCOME, Icons.Filled.Payments, Color(0xFF546E7A));
 
     companion object {
         fun forType(type: TransactionType): List<Category> = entries.filter { it.type == type }

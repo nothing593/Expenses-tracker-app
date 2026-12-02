@@ -13,8 +13,8 @@ android {
         applicationId = "com.moneytracker.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "2.3.0"
+        versionCode = 6
+        versionName = "2.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
@@ -38,6 +38,10 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+    sourceSets {
+        // Lets the migration test read the exported Room schemas (debug builds only, not the release APK).
+        getByName("debug").assets.srcDir("$projectDir/schemas")
     }
     testOptions {
         unitTests {
@@ -89,5 +93,6 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.39.0")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("androidx.room:room-testing:$room")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

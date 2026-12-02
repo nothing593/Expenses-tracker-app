@@ -9,10 +9,43 @@ class Repository(private val db: AppDatabase) {
     private val txDao = db.transactionDao()
     private val budgetDao = db.budgetDao()
     private val subDao = db.subscriptionDao()
+    private val pendingDao = db.pendingDao()
 
     val transactions: Flow<List<TransactionEntity>> = txDao.observeAll()
     val budgets: Flow<List<BudgetEntity>> = budgetDao.observeAll()
     val subscriptions: Flow<List<SubscriptionEntity>> = subDao.observeAll()
+    val pending: Flow<List<PendingPayment>> = pendingDao.observePending()
+
+    // ---------------- Detected payments ----------------
+
+    suspend fun pendingPayment(id: Long) = pendingDao.getById(id)
+
+    /** Stores a detected payment; returns its id, or null if this SMS was already handled. */
+    suspend fun addDetected(p: PendingPayment): Long? {
+        val learned = pendingDao.rule(com.moneytracker.app.sms.BankSmsParser.merchantKey(p.merchant))?.category
+        val withCategory = if (learned != null && learned.type == p.type) p.copy(category = learned) else p
+        return pendingDao.insert(withCategory).takeIf { it > 0 }
+    }
+
+    /** Turns a detected payment into a transaction (optionally edited) and remembers its category. */
+    suspend fun confirmDetected(id: Long, edited: TransactionEntity? = null): Long? = db.withTransaction {
+        val p = pendingDao.getById(id) ?: return@withTransaction null
+        if (p.status != PendingStatus.PENDING) return@withTransaction null
+        val t = edited ?: TransactionEntity(
+            type = p.type,
+            amountMinor = p.amountMinor,
+            category = p.category,
+            note = p.merchant,
+            date = java.time.Instant.ofEpochMilli(p.receivedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate(),
+            paymentMethod = p.method,
+        )
+        val txId = txDao.upsert(t)
+        pendingDao.setStatus(id, PendingStatus.ADDED)
+        pendingDao.saveRule(MerchantRule(com.moneytracker.app.sms.BankSmsParser.merchantKey(p.merchant), t.category))
+        txId
+    }
+
+    suspend fun ignoreDetected(id: Long) = pendingDao.setStatus(id, PendingStatus.IGNORED)
 
     suspend fun transaction(id: Long) = txDao.getById(id)
     suspend fun allTransactions() = txDao.getAll()
@@ -52,6 +85,8 @@ class Repository(private val db: AppDatabase) {
             txDao.deleteAll()
             budgetDao.deleteAll()
             subDao.deleteAll()
+            pendingDao.deleteAll()
+            pendingDao.deleteRules()
         }
     }
 

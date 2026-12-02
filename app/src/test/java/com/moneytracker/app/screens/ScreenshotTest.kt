@@ -132,6 +132,29 @@ class ScreenshotTest {
         }
     }
 
+    /** Bank SMS detection: the Home card, the review list and the settings section. */
+    @Test @Config(qualifiers = "w393dp-h852dp-xxhdpi")
+    fun detectedPayments() {
+        val app = ApplicationProvider.getApplicationContext<MoneyTrackerApp>()
+        runBlocking {
+            app.container.repository.loadSampleData()
+            val now = System.currentTimeMillis()
+            com.moneytracker.app.sms.PaymentDetector.handle(app, "AX-HDFCBK",
+                "Sent Rs.450.00 From HDFC Bank A/C *1234 To ZOMATO On 02/12/26 Ref 634512345678", now - 60_000, false)
+            com.moneytracker.app.sms.PaymentDetector.handle(app, "AX-AXISBK",
+                "INR 1,250.00 debited A/c no. XX9876 02-12-26 UPI/P2M/634512349876/BLINKIT", now - 3_600_000, false)
+            com.moneytracker.app.sms.PaymentDetector.handle(app, "BZ-KOTAKB",
+                "Received Rs.500.00 in your Kotak Bank AC X5555 from rahul.k@okaxis on 02-12-26.UPI Ref:634500002222.", now - 7_200_000, false)
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.mainClock.advanceTimeBy(1500)
+            compose.onRoot().captureRoboImage("screenshots/sms_home_card.png")
+            compose.onNodeWithTag("review_card").performClick()
+            compose.mainClock.advanceTimeBy(1200)
+            compose.onRoot().captureRoboImage("screenshots/sms_review.png")
+        }
+    }
+
     @Test @Config(qualifiers = "w411dp-h914dp-night-xxhdpi")
     fun tallPhoneDark() = capture("dark", listOf("Budgets"))
 

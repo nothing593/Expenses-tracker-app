@@ -131,6 +131,8 @@ class Navigator(private val nav: NavHostController, private val showTab: (TopLev
     fun addSubscription() = nav.navigate("subscription")
     fun editSubscription(id: Long) = nav.navigate("subscription?id=$id")
     fun settings() = nav.navigate("settings")
+    fun review() = nav.navigate("review") { launchSingleTop = true }
+    fun reviewEdit(pendingId: Long) = nav.navigate("transaction?pending=$pendingId")
     fun tab(tab: TopLevel) {
         if (nav.currentDestination?.route != MAIN) nav.popBackStack(MAIN, inclusive = false)
         showTab(tab)
@@ -142,7 +144,7 @@ private const val ENTER_MS = 340
 private const val EXIT_MS = 220
 
 @Composable
-fun MoneyTrackerRoot(viewModel: AppViewModel, settings: AppSettings, openSubscriptionsSignal: Int) {
+fun MoneyTrackerRoot(viewModel: AppViewModel, settings: AppSettings, openSubscriptionsSignal: Int, openReviewSignal: Int = 0) {
     val nav = rememberNavController()
     val pager = rememberPagerState { TopLevel.entries.size }
     val scope = rememberCoroutineScope()
@@ -157,6 +159,9 @@ fun MoneyTrackerRoot(viewModel: AppViewModel, settings: AppSettings, openSubscri
     val backStack by nav.currentBackStackEntryAsState()
     val onMain = backStack?.destination?.route.let { it == null || it == MAIN }
 
+    LaunchedEffect(openReviewSignal) {
+        if (openReviewSignal > 0) navigator.review()
+    }
     LaunchedEffect(openSubscriptionsSignal) {
         if (openSubscriptionsSignal > 0) navigator.tab(TopLevel.SUBSCRIPTIONS)
     }
@@ -217,9 +222,10 @@ fun MoneyTrackerRoot(viewModel: AppViewModel, settings: AppSettings, openSubscri
                             MainPager(pager, viewModel, settings, navigator, snackbar)
                         }
                         composable(
-                            "transaction?id={id}&type={type}",
+                            "transaction?id={id}&type={type}&pending={pending}",
                             arguments = listOf(
                                 navArgument("id") { type = NavType.LongType; defaultValue = -1L },
+                                navArgument("pending") { type = NavType.LongType; defaultValue = -1L },
                                 navArgument("type") { type = NavType.StringType; defaultValue = TransactionType.EXPENSE.name },
                             ),
                             enterTransition = { sheetEnter() },
@@ -229,7 +235,8 @@ fun MoneyTrackerRoot(viewModel: AppViewModel, settings: AppSettings, openSubscri
                             val type = entry.arguments?.getString("type")
                                 ?.let { t -> TransactionType.entries.firstOrNull { it.name == t } }
                                 ?: TransactionType.EXPENSE
-                            TransactionEditScreen(viewModel, settings, navigator, id.takeIf { it > 0 }, type)
+                            val pendingId = entry.arguments?.getLong("pending") ?: -1L
+                            TransactionEditScreen(viewModel, settings, navigator, id.takeIf { it > 0 }, type, pendingId.takeIf { it > 0 })
                         }
                         composable(
                             "subscription?id={id}",
@@ -251,6 +258,11 @@ fun MoneyTrackerRoot(viewModel: AppViewModel, settings: AppSettings, openSubscri
                                     fadeOut(tween(EXIT_MS))
                             },
                         ) { SettingsScreen(viewModel, settings, navigator) }
+                        composable(
+                            "review",
+                            enterTransition = { sheetEnter() },
+                            popExitTransition = { sheetExit() },
+                        ) { com.moneytracker.app.ui.review.ReviewScreen(viewModel, settings, navigator) }
                     }
                 }
             }

@@ -1,7 +1,9 @@
 package com.moneytracker.app.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
+import androidx.room.OnConflictStrategy
 import androidx.room.Database
 import androidx.room.Delete
 import androidx.room.Insert
@@ -62,16 +64,48 @@ interface SubscriptionDao {
     @Query("DELETE FROM subscriptions") suspend fun deleteAll()
 }
 
+@Dao
+interface PendingDao {
+    @Query("SELECT * FROM pending_payments WHERE status = 'PENDING' ORDER BY receivedAt DESC")
+    fun observePending(): Flow<List<PendingPayment>>
+
+    @Query("SELECT * FROM pending_payments WHERE id = :id")
+    suspend fun getById(id: Long): PendingPayment?
+
+    /** Returns -1 if this SMS was already seen. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(p: PendingPayment): Long
+
+    @Query("UPDATE pending_payments SET status = :status WHERE id = :id")
+    suspend fun setStatus(id: Long, status: PendingStatus)
+
+    @Query("DELETE FROM pending_payments")
+    suspend fun deleteAll()
+
+    @Query("SELECT * FROM merchant_rules WHERE merchantKey = :key")
+    suspend fun rule(key: String): MerchantRule?
+
+    @Upsert suspend fun saveRule(rule: MerchantRule)
+
+    @Query("DELETE FROM merchant_rules")
+    suspend fun deleteRules()
+}
+
 @Database(
-    entities = [TransactionEntity::class, BudgetEntity::class, SubscriptionEntity::class],
-    version = 1,
+    entities = [
+        TransactionEntity::class, BudgetEntity::class, SubscriptionEntity::class,
+        PendingPayment::class, MerchantRule::class,
+    ],
+    version = 2,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
     abstract fun budgetDao(): BudgetDao
     abstract fun subscriptionDao(): SubscriptionDao
+    abstract fun pendingDao(): PendingDao
 
     companion object {
         fun create(context: Context): AppDatabase =

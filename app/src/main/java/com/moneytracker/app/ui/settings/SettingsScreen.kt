@@ -1,6 +1,16 @@
 package com.moneytracker.app.ui.settings
 
 import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Sms
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.moneytracker.app.sms.PaymentDetector
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -78,6 +88,22 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
     var currencyDialog by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var nameDialog by remember { mutableStateOf(false) }
+    var smsExplain by remember { mutableStateOf(false) }
+    var smsBlocked by remember { mutableStateOf(false) }
+    var smsGranted by remember { mutableStateOf(PaymentDetector.hasSmsPermission(context)) }
+    var readGranted by remember { mutableStateOf(PaymentDetector.hasReadPermission(context)) }
+    // Re-check when coming back from system settings
+    LifecycleResumeEffect(Unit) {
+        smsGranted = PaymentDetector.hasSmsPermission(context)
+        readGranted = PaymentDetector.hasReadPermission(context)
+        onPauseOrDispose { }
+    }
+    val pending by vm.pending.collectAsStateWithLifecycle()
+    val smsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        smsGranted = result[Manifest.permission.RECEIVE_SMS] == true || PaymentDetector.hasSmsPermission(context)
+        readGranted = result[Manifest.permission.READ_SMS] == true || PaymentDetector.hasReadPermission(context)
+        if (smsGranted) vm.setSmsDetection(true) else smsBlocked = true
+    }
 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         uri?.let(vm::exportCsv)
@@ -159,6 +185,34 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                     trailingContent = { Switch(settings.remindersEnabled, { toggleReminders(it) }) },
                 )
 
+                Header("Auto-detect payments")
+                ListItem(
+                    colors = itemColors,
+                    modifier = Modifier.clickable {
+                        if (settings.smsDetection && smsGranted) vm.setSmsDetection(false) else smsExplain = true
+                    },
+                    leadingContent = { Icon(Icons.Filled.Sms, null) },
+                    headlineContent = { Text("Read bank SMS") },
+                    supportingContent = { Text("Asks before adding anything") },
+                    trailingContent = {
+                        Switch(settings.smsDetection && smsGranted, { on -> if (on) smsExplain = true else vm.setSmsDetection(false) })
+                    },
+                )
+                ListItem(
+                    colors = itemColors,
+                    modifier = Modifier.clickable(enabled = readGranted) { vm.importPastSms() },
+                    leadingContent = { Icon(Icons.Filled.History, null) },
+                    headlineContent = { Text("Scan last 90 days") },
+                    supportingContent = { Text(if (readGranted) "Past bank payments go to review" else "Turn on Read bank SMS first") },
+                )
+                ListItem(
+                    colors = itemColors,
+                    modifier = Modifier.clickable { nav.review() },
+                    leadingContent = { Icon(Icons.Filled.Inbox, null) },
+                    headlineContent = { Text("To review") },
+                    supportingContent = { Text(if (pending.isEmpty()) "Nothing waiting" else "${pending.size} waiting") },
+                )
+
                 Header("Data")
                 ListItem(
                     colors = itemColors,
@@ -216,6 +270,56 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                 }
             },
             confirmButton = { TextButton(onClick = { currencyDialog = false }) { Text("Close") } },
+        )
+    }
+
+    if (smsExplain) {
+        AlertDialog(
+            onDismissRequest = { smsExplain = false },
+            icon = { Icon(Icons.Filled.Lock, null) },
+            title = { Text("Read bank SMS?") },
+            text = {
+                Text(
+                    "Money Tracker spots payments in SMS from bank sender IDs (like AX-HDFCBK) and asks you before adding them.\n\n" +
+                        "• SMS from normal phone numbers are skipped.\n" +
+                        "• The message text is never saved, only amount, merchant and date.\n" +
+                        "• This app has no internet permission, so nothing can leave your phone."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    smsExplain = false
+                    smsPermission.launch(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS))
+                }) { Text("Continue") }
+            },
+            dismissButton = { TextButton(onClick = { smsExplain = false }) { Text("Not now") } },
+        )
+    }
+
+    if (smsBlocked) {
+        AlertDialog(
+            onDismissRequest = { smsBlocked = false },
+            title = { Text("Android blocked SMS access") },
+            text = {
+                Text(
+                    "Apps installed outside the Play Store need one extra step:\n\n" +
+                        "1. Tap Open settings.\n" +
+                        "2. Tap ⋮ (top right) → Allow restricted settings, and confirm.\n" +
+                        "3. Tap Permissions → SMS → Allow.\n" +
+                        "4. Come back and turn on Read bank SMS.\n\n" +
+                        "On Xiaomi, Redmi and POCO phones, also allow \"Notification SMS\" under Other permissions."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    smsBlocked = false
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }) { Text("Open settings") }
+            },
+            dismissButton = { TextButton(onClick = { smsBlocked = false }) { Text("Cancel") } },
         )
     }
 

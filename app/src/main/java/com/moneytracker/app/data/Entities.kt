@@ -69,3 +69,30 @@ data class SubscriptionEntity(
         }
     }
 }
+
+enum class PendingStatus { PENDING, ADDED, IGNORED }
+
+/**
+ * A payment detected from a bank SMS, waiting for you to add or ignore it.
+ * Only these fields are kept; the SMS text itself is never stored.
+ */
+@Entity(tableName = "pending_payments", indices = [Index(value = ["fingerprint"], unique = true)])
+data class PendingPayment(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val fingerprint: String,
+    val type: TransactionType,
+    val amountMinor: Long,
+    val merchant: String,
+    val account: String?,
+    val method: PaymentMethod,
+    val category: Category,
+    val receivedAt: Long,
+    val status: PendingStatus = PendingStatus.PENDING,
+)
+
+/** The category you chose last time for a merchant, so the next guess is right. */
+@Entity(tableName = "merchant_rules")
+data class MerchantRule(
+    @PrimaryKey val merchantKey: String,
+    val category: Category,
+)

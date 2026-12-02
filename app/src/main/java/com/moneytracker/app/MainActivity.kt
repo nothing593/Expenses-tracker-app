@@ -21,6 +21,7 @@ import com.moneytracker.app.ui.theme.MoneyTrackerTheme
 class MainActivity : ComponentActivity() {
     private val viewModel: AppViewModel by viewModels { AppViewModel.Factory }
     private val openSubscriptions = mutableStateOf(0)
+    private val openReview = mutableStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -35,6 +36,7 @@ class MainActivity : ComponentActivity() {
                         viewModel = viewModel,
                         settings = s,
                         openSubscriptionsSignal = openSubscriptions.value,
+                        openReviewSignal = openReview.value,
                     )
                 }
             }
@@ -51,9 +53,14 @@ class MainActivity : ComponentActivity() {
             intent.removeExtra(EXTRA_OPEN_SUBSCRIPTIONS)
             openSubscriptions.value += 1
         }
+        if (intent?.getBooleanExtra(EXTRA_OPEN_REVIEW, false) == true) {
+            intent.removeExtra(EXTRA_OPEN_REVIEW)
+            openReview.value += 1
+        }
     }
 
     companion object {
         const val EXTRA_OPEN_SUBSCRIPTIONS = "open_subscriptions"
+        const val EXTRA_OPEN_REVIEW = "open_review"
     }
 }
