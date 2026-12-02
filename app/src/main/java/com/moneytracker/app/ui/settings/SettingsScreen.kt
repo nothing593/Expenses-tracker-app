@@ -125,8 +125,7 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                         modifier = Modifier.clickable { vm.setDynamicColor(!settings.dynamicColor) },
                         leadingContent = { Icon(Icons.Filled.Palette, null) },
                         headlineContent = { Text("Match wallpaper colors") },
-                        supportingContent = { Text("Use your phone's Material You colors") },
-                        trailingContent = { Switch(settings.dynamicColor, { vm.setDynamicColor(it) }) },
+                                                trailingContent = { Switch(settings.dynamicColor, { vm.setDynamicColor(it) }) },
                     )
                 }
 
@@ -136,7 +135,7 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                     modifier = Modifier.clickable { nameDialog = true },
                     leadingContent = { Icon(Icons.Filled.Person, null) },
                     headlineContent = { Text("Your name") },
-                    supportingContent = { Text(settings.userName.ifBlank { "Add your name for a personal greeting" }) },
+                    supportingContent = { Text(settings.userName.ifBlank { "Not set" }) },
                 )
                 val currencyName = Money.currencies.firstOrNull { it.code == settings.currencyCode }?.name ?: settings.currencyCode
                 ListItem(
@@ -156,7 +155,7 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                     modifier = Modifier.clickable { toggleReminders(!settings.remindersEnabled) },
                     leadingContent = { Icon(Icons.Filled.Notifications, null) },
                     headlineContent = { Text("Bill reminders") },
-                    supportingContent = { Text("Get a notification at 9 AM before bills are due") },
+                    supportingContent = { Text("9 AM, before bills are due") },
                     trailingContent = { Switch(settings.remindersEnabled, { toggleReminders(it) }) },
                 )
 
@@ -166,7 +165,7 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                     modifier = Modifier.clickable { exporter.launch("money-tracker-${LocalDate.now()}.csv") },
                     leadingContent = { Icon(Icons.Filled.Download, null) },
                     headlineContent = { Text("Export to CSV") },
-                    supportingContent = { Text("Back up all transactions; opens in Excel or Google Sheets") },
+                    supportingContent = { Text("All transactions as a spreadsheet") },
                 )
                 ListItem(
                     colors = itemColors,
@@ -175,21 +174,21 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                     },
                     leadingContent = { Icon(Icons.Filled.Upload, null) },
                     headlineContent = { Text("Import from CSV") },
-                    supportingContent = { Text("Restore a backup made with Export") },
+                    supportingContent = { Text("Restore an exported file") },
                 )
                 ListItem(
                     colors = itemColors,
                     modifier = Modifier.clickable { vm.loadSampleData() },
                     leadingContent = { Icon(Icons.Filled.Science, null) },
                     headlineContent = { Text("Load sample data") },
-                    supportingContent = { Text("Adds example transactions, budgets and bills") },
+                    supportingContent = { Text("Example transactions, budgets and bills") },
                 )
                 ListItem(
                     colors = itemColors,
                     modifier = Modifier.clickable { confirmClear = true },
                     leadingContent = { Icon(Icons.Filled.DeleteForever, null, tint = MaterialTheme.colorScheme.error) },
                     headlineContent = { Text("Delete all data", color = MaterialTheme.colorScheme.error) },
-                    supportingContent = { Text("Removes every transaction, budget and bill") },
+                    supportingContent = { Text("Transactions, budgets and bills") },
                 )
 
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -197,7 +196,7 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                     colors = itemColors,
                     leadingContent = { Icon(Icons.Filled.Info, null) },
                     headlineContent = { Text("Money Tracker") },
-                    supportingContent = { Text("Version ${BuildConfig.VERSION_NAME} · Your data stays on this device") },
+                    supportingContent = { Text("Version ${BuildConfig.VERSION_NAME}") },
                 )
             }
         }
@@ -244,7 +243,7 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
             onDismissRequest = { confirmClear = false },
             icon = { Icon(Icons.Filled.DeleteForever, null) },
             title = { Text("Delete all data?") },
-            text = { Text("All transactions, budgets and bills will be permanently removed. Export a backup first if you might need them.") },
+            text = { Text("Every transaction, budget and bill is removed for good.") },
             confirmButton = {
                 TextButton(onClick = { vm.clearAll(); confirmClear = false }) {
                     Text("Delete everything", color = MaterialTheme.colorScheme.error)

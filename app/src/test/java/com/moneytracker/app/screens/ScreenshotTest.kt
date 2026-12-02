@@ -111,6 +111,11 @@ class ScreenshotTest {
             compose.mainClock.advanceTimeBy(1500)
             compose.onNodeWithTag("add_expense").assertExists()
 
+            // Tap Penny: she squishes and says something about the numbers
+            compose.onNodeWithTag("penny").performClick()
+            compose.mainClock.advanceTimeBy(700)
+            compose.onRoot().captureRoboImage("screenshots/gesture_penny_quip.png")
+
             // Mark a bill paid and catch the check mark animation
             tab("Bills")
             compose.mainClock.autoAdvance = false

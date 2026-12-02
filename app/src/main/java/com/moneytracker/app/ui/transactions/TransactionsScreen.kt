@@ -202,12 +202,7 @@ fun TransactionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) 
                             Text("   Earned ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(Money.format(earned, currency), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = money.income)
                         }
-                        Text(
-                            "Tip: long-press a transaction to edit or delete it",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        )
+
                     }
                 }
                 if (all != null && filtered.isEmpty()) {

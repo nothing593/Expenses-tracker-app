@@ -267,11 +267,12 @@ fun GlowRing(
     modifier: Modifier = Modifier,
     size: Dp = 132.dp,
     thickness: Dp = 14.dp,
-    colors: List<Color> = listOf(Vibe.Coral, Vibe.Sun, Vibe.Coral),
+    color: Color = Vibe.Coral,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val fill = animatedFraction(progress.coerceIn(0f, 1f))
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val ink = MaterialTheme.colorScheme.onSurface
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = thickness.toPx()
@@ -279,14 +280,11 @@ fun GlowRing(
             val arcSize = Size(this.size.width - inset * 2, this.size.height - inset * 2)
             val topLeft = Offset(inset, inset)
             drawArc(track, 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
+            // Hand-drawn outline around the ring
+            doodleCircle(ink.copy(alpha = 0.8f), seed = 3, strokeWidth = 1.5.dp.toPx(), inset = 1.dp.toPx())
             if (fill <= 0f) return@Canvas
-            val brush = Brush.sweepGradient(colors)
             rotate(-90f) {
-                // Soft glow: wider, faint copies of the arc underneath
-                for ((k, a) in listOf(2.6f to 0.10f, 1.9f to 0.16f)) {
-                    drawArc(brush, 0f, 360f * fill, false, topLeft, arcSize, alpha = a, style = Stroke(stroke * k, cap = StrokeCap.Round))
-                }
-                drawArc(brush, 0f, 360f * fill, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+                drawArc(color, 0f, 360f * fill, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
             }
         }
         content()
@@ -306,7 +304,7 @@ fun StatTile(icon: ImageVector, value: String, label: String, modifier: Modifier
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
             .padding(14.dp),
     ) {
-        Box(Modifier.size(34.dp).border(2.dp, accent, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(36.dp).drawBehind { doodleCircle(accent, seed = icon.name.length, strokeWidth = 2.dp.toPx()) }, contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = accent, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.height(10.dp))
@@ -353,7 +351,7 @@ fun ConfettiOverlay(state: ConfettiState) {
     val progress = remember(state.burst) { Animatable(0f) }
     val pieces = remember(state.burst) {
         val rnd = Random(state.burst)
-        val palette = listOf(Vibe.Coral, Vibe.Sun, Vibe.Pink, Vibe.Sky, Color(0xFF8BD3A6), Vibe.Violet)
+        val palette = listOf(Vibe.Coral, Vibe.Sun, Vibe.Pink, Vibe.Sky, Color(0xFF8BD3A6), Vibe.Forest)
         List(140) {
             Piece(
                 x = rnd.nextFloat(),

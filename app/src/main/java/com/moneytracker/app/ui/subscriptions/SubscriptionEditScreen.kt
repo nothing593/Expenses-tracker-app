@@ -197,8 +197,6 @@ fun SubscriptionEditScreen(vm: AppViewModel, settings: AppSettings, nav: Navigat
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Active", style = MaterialTheme.typography.bodyLarge)
-                        Text("Paused bills don't send reminders", style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(active, { active = it })
                 }

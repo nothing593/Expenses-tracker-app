@@ -41,12 +41,12 @@ enum class Category(
     TRANSPORT("Transport", TransactionType.EXPENSE, Icons.Filled.DirectionsCar, Color(0xFF1E88E5)),
     FUEL("Fuel", TransactionType.EXPENSE, Icons.Filled.LocalGasStation, Color(0xFF6D4C41)),
     SHOPPING("Shopping", TransactionType.EXPENSE, Icons.Filled.ShoppingBag, Color(0xFFD81B60)),
-    BILLS("Bills & Utilities", TransactionType.EXPENSE, Icons.Filled.Receipt, Color(0xFF5E35B1)),
+    BILLS("Bills & Utilities", TransactionType.EXPENSE, Icons.Filled.Receipt, Color(0xFF4A6FA5)),
     RECHARGE("Mobile & Internet", TransactionType.EXPENSE, Icons.Filled.Smartphone, Color(0xFF00897B)),
-    RENT("Rent & Home", TransactionType.EXPENSE, Icons.Filled.Home, Color(0xFF8E24AA)),
+    RENT("Rent & Home", TransactionType.EXPENSE, Icons.Filled.Home, Color(0xFFB5523B)),
     HEALTH("Health", TransactionType.EXPENSE, Icons.Filled.LocalHospital, Color(0xFFE53935)),
     ENTERTAINMENT("Entertainment", TransactionType.EXPENSE, Icons.Filled.Movie, Color(0xFFFFB300)),
-    SUBSCRIPTIONS("Subscriptions", TransactionType.EXPENSE, Icons.Filled.Subscriptions, Color(0xFF3949AB)),
+    SUBSCRIPTIONS("Subscriptions", TransactionType.EXPENSE, Icons.Filled.Subscriptions, Color(0xFF2F4E8C)),
     EDUCATION("Education", TransactionType.EXPENSE, Icons.Filled.School, Color(0xFF00ACC1)),
     TRAVEL("Travel", TransactionType.EXPENSE, Icons.Filled.Flight, Color(0xFF039BE5)),
     PERSONAL("Personal Care", TransactionType.EXPENSE, Icons.Filled.Spa, Color(0xFFF06292)),
@@ -59,7 +59,7 @@ enum class Category(
     FREELANCE("Freelance", TransactionType.INCOME, Icons.Filled.Laptop, Color(0xFF1565C0)),
     INTEREST("Interest & Returns", TransactionType.INCOME, Icons.Filled.Savings, Color(0xFF558B2F)),
     GIFT_RECEIVED("Gifts Received", TransactionType.INCOME, Icons.Filled.Redeem, Color(0xFFAD1457)),
-    REFUND("Refund", TransactionType.INCOME, Icons.Filled.Replay, Color(0xFF6A1B9A)),
+    REFUND("Refund", TransactionType.INCOME, Icons.Filled.Replay, Color(0xFF5E8C3A)),
     OTHER_INCOME("Other Income", TransactionType.INCOME, Icons.Filled.AttachMoney, Color(0xFF546E7A));
 
     companion object {

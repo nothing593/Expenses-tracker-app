@@ -20,7 +20,7 @@ enum class SpendMood(
 ) {
     CHILL("Chill", "You're *crushing* it this month", Vibe.Forest, Vibe.ForestDeep, Vibe.Sun),
     BALANCED("Balanced", "Right on *track*, nice and steady", Vibe.Cobalt, Vibe.CobaltDeep, Vibe.Pink),
-    CAREFUL("Careful", "Spending is *creeping* up a bit", Vibe.Violet, Vibe.VioletDeep, Vibe.Sky),
+    CAREFUL("Careful", "Spending is *creeping* up a bit", Color(0xFFA0671A), Color(0xFF7D4F12), Vibe.Sky),
     STRETCHED("Stretched", "Time to *slow down* a little", Color(0xFFB4532F), Color(0xFF8A3B1F), Vibe.Sun),
     OVER("Over", "Over budget. *Reset* mode on", Color(0xFF9E2F3A), Color(0xFF75202A), Vibe.Pink);
 

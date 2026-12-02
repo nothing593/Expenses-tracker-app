@@ -62,6 +62,8 @@ import com.moneytracker.app.ui.components.ContentMaxWidth
 import com.moneytracker.app.ui.components.EmptyState
 import com.moneytracker.app.ui.components.LabeledMoney
 import com.moneytracker.app.ui.components.serifRich
+import com.moneytracker.app.ui.components.tiltOnTouch
+import com.moneytracker.app.ui.components.TickerBand
 import com.moneytracker.app.ui.theme.SerifFamily
 import com.moneytracker.app.ui.theme.Vibe
 import androidx.compose.foundation.background
@@ -138,12 +140,11 @@ fun SubscriptionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator)
                 }
                 item(key = "summary") {
                     Card(
-                        modifier = Modifier.enterAnimation(enter, "summary", 0)
-                            .shadow(16.dp, RoundedCornerShape(28.dp), ambientColor = Vibe.Cobalt, spotColor = Vibe.Cobalt),
+                        modifier = Modifier.enterAnimation(enter, "summary", 0).tiltOnTouch(),
                         shape = RoundedCornerShape(28.dp),
                         colors = CardDefaults.cardColors(containerColor = Color.Transparent, contentColor = Vibe.OnDark),
                     ) {
-                        Column(Modifier.background(Brush.linearGradient(listOf(Vibe.Cobalt, Vibe.Violet)))) {
+                        Column(Modifier.background(Vibe.Cobalt)) {
                         Text(
                             serifRich("Your *recurring* life"),
                             fontFamily = SerifFamily, fontSize = 26.sp,
@@ -155,6 +156,17 @@ fun SubscriptionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator)
                             com.moneytracker.app.ui.components.LabeledValue("Active", active.size.toString())
                         }
                         }
+                    }
+                }
+                if (active.isNotEmpty()) {
+                    item(key = "ticker") {
+                        TickerBand(
+                            listOf("Next up") + active.take(5).map {
+                                "${it.name} ${Money.formatWhole(it.amountMinor, currency)} · ${Dates.dueLabel(it.nextDueDate)}"
+                            },
+                            background = Vibe.Sun, content = Vibe.Ink, tilt = -2f,
+                            modifier = Modifier.padding(vertical = 8.dp),
+                        )
                     }
                 }
                 itemsIndexed(active, key = { _, it -> it.id }) { i, s ->

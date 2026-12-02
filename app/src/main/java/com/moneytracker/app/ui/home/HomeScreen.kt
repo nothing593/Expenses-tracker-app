@@ -2,6 +2,29 @@ package com.moneytracker.app.ui.home
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.zIndex
+import com.moneytracker.app.ui.components.FallingCoin
+import com.moneytracker.app.ui.components.LocalPenny
+import com.moneytracker.app.ui.components.Motion
+import com.moneytracker.app.ui.components.OdometerText
+import com.moneytracker.app.ui.components.SpeechBubble
+import com.moneytracker.app.ui.components.Sticker
+import com.moneytracker.app.ui.components.TickerBand
+import com.moneytracker.app.ui.components.rememberBubble
+import com.moneytracker.app.ui.components.tiltOnTouch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -126,6 +149,49 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
     }
     val enter = rememberEnterTracker()
     val deleteTx = rememberDeleteWithUndo(vm)
+    val todaySpent = transactions.filter { it.date == LocalDate.now() && it.type == TransactionType.EXPENSE }.sumOf { it.amountMinor }
+
+    // Penny: catches a coin for every new expense, jumps for income, quips when tapped.
+    val penny = LocalPenny.current
+    val coin = remember { Animatable(0f) }
+    val squish = remember { Animatable(1f) }
+    val jump = remember { Animatable(0f) }
+    val (bubble, say) = rememberBubble()
+    var quipIndex by remember { mutableIntStateOf(0) }
+    LaunchedEffect(penny.pending) {
+        val t = penny.pending ?: return@LaunchedEffect
+        penny.consume()
+        delay(380)
+        val amt = Money.format(t.amountMinor, currency)
+        if (t.type == TransactionType.EXPENSE) {
+            coin.snapTo(0f)
+            coin.animateTo(1f, tween(650, easing = LinearEasing))
+            coin.snapTo(0f)
+            launch { squish.snapTo(0.72f); squish.animateTo(1f, spring(dampingRatio = 0.28f, stiffness = Spring.StiffnessMediumLow)) }
+            val lines = listOf("$amt on ${t.category.label}. Noted.", "$amt? I felt that.", "Om nom. $amt.", "Another $amt for ${t.category.label}.")
+            say(lines[(t.amountMinor % lines.size).toInt()])
+        } else {
+            jump.animateTo(1f, tween(180, easing = Motion.EmphasizedDecelerate))
+            launch { jump.animateTo(0f, spring(dampingRatio = 0.3f, stiffness = Spring.StiffnessLow)) }
+            say(listOf("+$amt. Look at us!", "+$amt! Treat me nicely.")[(t.amountMinor % 2).toInt()])
+        }
+    }
+    fun tapPenny() {
+        scope.launch { squish.snapTo(0.8f); squish.animateTo(1f, spring(dampingRatio = 0.3f, stiffness = Spring.StiffnessMedium)) }
+        val lines = buildList {
+            add("${Money.format(todaySpent, currency)} spent today.")
+            stats.byCategory.firstOrNull()?.let { add("${it.first.label} is winning ${Dates.monthYear(month).substringBefore(' ')}.") }
+            if (limit != null && month == YearMonth.now()) {
+                val daysLeft = month.lengthOfMonth() - LocalDate.now().dayOfMonth + 1
+                val perDay = ((limit - stats.expense) / daysLeft).coerceAtLeast(0)
+                add("${Money.formatWhole(perDay, currency)} a day keeps us on budget.")
+            }
+            upcoming.firstOrNull()?.let { add("Next bill: ${it.name}, ${Dates.dueLabel(it.nextDueDate).lowercase()}.") }
+            add("${stats.transactions.size} entries this month.")
+        }
+        say(lines[quipIndex % lines.size])
+        quipIndex++
+    }
 
     // Celebrate last month if it finished under budget (once per month, confetti!).
     val lastMonth = YearMonth.now().minusMonths(1)
@@ -185,18 +251,57 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
             }
 
             item(key = "hero", span = StaggeredGridItemSpan.FullLine) {
-                HeroCard(
-                    modifier = Modifier.enterAnimation(enter, "hero", 0),
-                    mood = mood,
-                    hasBudget = limit != null,
-                    spent = stats.expense,
-                    limit = limit,
-                    month = month,
-                    currency = currency,
-                    onAdd = { nav.addTransaction() },
-                    onIncome = { nav.addTransaction(TransactionType.INCOME) },
-                    onBudget = { nav.tab(TopLevel.BUDGETS) },
-                )
+                Box(Modifier.enterAnimation(enter, "hero", 0)) {
+                    HeroCard(
+                        modifier = Modifier.padding(top = 56.dp),
+                        mood = mood,
+                        net = stats.net,
+                        spent = stats.expense,
+                        limit = limit,
+                        month = month,
+                        currency = currency,
+                        onAdd = { nav.addTransaction() },
+                        onIncome = { nav.addTransaction(TransactionType.INCOME) },
+                        onBudget = { nav.tab(TopLevel.BUDGETS) },
+                    )
+                    // Penny sits on the top edge of the card.
+                    Box(Modifier.align(Alignment.TopEnd).padding(end = 10.dp), contentAlignment = Alignment.BottomCenter) {
+                        SpendingBuddy(
+                            mood ?: SpendMood.BALANCED,
+                            size = 128.dp,
+                            modifier = Modifier
+                                .graphicsLayer {
+                                    transformOrigin = TransformOrigin(0.5f, 1f)
+                                    scaleY = squish.value
+                                    scaleX = 2f - squish.value
+                                    translationY = -jump.value * 46.dp.toPx()
+                                }
+                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { tapPenny() }
+                                .testTag("penny"),
+                        )
+                        FallingCoin(coin.value, Modifier.align(Alignment.TopCenter).padding(top = 20.dp))
+                    }
+                    SpeechBubble(bubble, Modifier.align(Alignment.TopEnd).padding(end = 128.dp, top = 4.dp).widthIn(max = 210.dp))
+                }
+            }
+
+            item(key = "ticker", span = StaggeredGridItemSpan.FullLine) {
+                val catLine = stats.byCategory.take(6).map { (c, a) -> "${c.label} ${Money.formatWhole(a, currency)}" }
+                val billLine = upcoming.map { "${it.name} ${Money.formatWhole(it.amountMinor, currency)} · ${Dates.dueLabel(it.nextDueDate)}" }
+                if (catLine.isNotEmpty() || billLine.isNotEmpty()) {
+                    Box(Modifier.fullBleed(28.dp).padding(vertical = 10.dp)) {
+                        TickerBand(
+                            catLine.ifEmpty { listOf("${Money.formatWhole(todaySpent, currency)} today") },
+                            background = Vibe.Coral, content = Vibe.Cream, tilt = -3f,
+                        )
+                        if (billLine.isNotEmpty()) {
+                            TickerBand(
+                                listOf("Next up") + billLine, background = Vibe.Sun, content = Vibe.Ink, tilt = 2.5f,
+                                modifier = Modifier.padding(top = 34.dp),
+                            )
+                        }
+                    }
+                }
             }
 
             item(key = "month", span = StaggeredGridItemSpan.FullLine) { MonthSelector(month, vm::setMonth) }
@@ -204,31 +309,31 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
             if (underLastMonth && LocalDate.now().dayOfMonth <= 10) {
                 item(key = "celebrate", span = StaggeredGridItemSpan.FullLine) {
                     CelebrationCard(lastMonth, limit!! - lastStats.expense, currency, onClick = confetti::fire,
-                        modifier = Modifier.enterAnimation(enter, "celebrate", 1))
+                        modifier = Modifier.enterAnimation(enter, "celebrate", 1).graphicsLayer { rotationZ = -1.5f })
                 }
             }
 
             // Bento: budget ring + income / spent tiles
             item(key = "bento") {
                 Row(Modifier.fillMaxWidth().height(208.dp).enterAnimation(enter, "bento", 1), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    BudgetRingTile(stats.expense, stats.income, limit, currency, Modifier.weight(1.05f).fillMaxHeight()) {
+                    BudgetRingTile(stats.expense, stats.income, limit, currency, Modifier.weight(1.05f).fillMaxHeight().tiltOnTouch()) {
                         nav.tab(TopLevel.BUDGETS)
                     }
-                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Two sticker tiles, slightly rotated and overlapping
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
                         GradientTile(
-                            "Income", stats.income, currency, Icons.Filled.ArrowDownward,
-                            listOf(Vibe.Pink, Color(0xFFF7C6E0)), Vibe.Ink, Modifier.weight(1f),
+                            "Income", stats.income, currency, Icons.Filled.ArrowDownward, Vibe.Pink, Vibe.Ink,
+                            Modifier.align(Alignment.TopCenter).height(108.dp).graphicsLayer { rotationZ = -3f }.tiltOnTouch(),
                         )
                         GradientTile(
-                            "Spent", stats.expense, currency, Icons.Filled.ArrowUpward,
-                            listOf(Vibe.Cobalt, Vibe.CobaltDeep), Color.White, Modifier.weight(1f),
+                            "Spent", stats.expense, currency, Icons.Filled.ArrowUpward, Vibe.Cobalt, Vibe.OnDark,
+                            Modifier.align(Alignment.BottomCenter).height(108.dp).zIndex(1f).graphicsLayer { rotationZ = 2.5f }.tiltOnTouch(),
                         )
                     }
                 }
             }
 
             item(key = "stats") {
-                val todaySpent = transactions.filter { it.date == LocalDate.now() && it.type == TransactionType.EXPENSE }.sumOf { it.amountMinor }
                 Row(Modifier.fillMaxWidth().enterAnimation(enter, "stats", 2), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatTile(Icons.Filled.Today, Money.formatWhole(todaySpent, currency), "spent today", Modifier.weight(1f))
                     StatTile(Icons.Filled.Speed, Money.formatWhole(stats.averageDaily, currency), "avg per day", Modifier.weight(1f))
@@ -244,9 +349,9 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            stats.byCategory.forEach { (cat, amount) ->
+                            stats.byCategory.forEachIndexed { i, (cat, amount) ->
                                 Column(
-                                    Modifier.width(96.dp)
+                                    Modifier.padding(vertical = 6.dp).graphicsLayer { rotationZ = if (i % 2 == 0) -2f else 2f }.width(96.dp)
                                         .clip(RoundedCornerShape(20.dp))
                                         .background(MaterialTheme.colorScheme.surfaceContainerLow)
                                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
@@ -278,7 +383,8 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                                 Column(
                                     Modifier.width(164.dp)
                                         .clip(RoundedCornerShape(24.dp))
-                                        .background(Brush.verticalGradient(listOf(s.category.color.copy(alpha = 0.22f), s.category.color.copy(alpha = 0.08f))))
+                                        .background(s.category.color.copy(alpha = 0.18f))
+                                        .border(1.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), RoundedCornerShape(24.dp))
                                         .clickable { nav.editSubscription(s.id) }
                                         .padding(14.dp),
                                 ) {
@@ -342,7 +448,7 @@ private fun Header(name: String, streakDays: Int, onStreak: () -> Unit, onSettin
     }
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(44.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Vibe.Sun, Vibe.Coral))),
+            Modifier.size(44.dp).clip(CircleShape).background(Vibe.Sun).border(1.5.dp, Vibe.Ink, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(name.firstOrNull()?.uppercase() ?: "👋", color = Vibe.Ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -364,7 +470,7 @@ private fun Header(name: String, streakDays: Int, onStreak: () -> Unit, onSettin
 private fun HeroCard(
     modifier: Modifier,
     mood: SpendMood?,
-    hasBudget: Boolean,
+    net: Long,
     spent: Long,
     limit: Long?,
     month: YearMonth,
@@ -373,68 +479,90 @@ private fun HeroCard(
     onIncome: () -> Unit,
     onBudget: () -> Unit,
 ) {
-    val top by animateColorAsState(mood?.card ?: Vibe.Forest, tween(700), label = "heroTop")
-    val bottom by animateColorAsState(mood?.cardDeep ?: Vibe.ForestDeep, tween(700), label = "heroBottom")
+    val card by animateColorAsState(mood?.card ?: Vibe.Forest, tween(700), label = "hero")
     val onCard = Vibe.OnDark
-    Column(
+    val left = limit?.let { it - spent }
+    val daysLeft = if (month == YearMonth.now()) month.lengthOfMonth() - LocalDate.now().dayOfMonth + 1 else 0
+    Box(
         modifier
             .fillMaxWidth()
-            .shadow(18.dp, RoundedCornerShape(32.dp), ambientColor = top, spotColor = top)
+            .tiltOnTouch(4f)
             .clip(RoundedCornerShape(32.dp))
-            .background(Brush.linearGradient(listOf(top, bottom)))
-            .padding(top = 22.dp, bottom = 18.dp),
+            .background(card),
     ) {
-        Row(Modifier.padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+        // The month name, printed huge and bleeding off the card
+        Text(
+            Dates.monthYear(month).substringBefore(' '),
+            fontFamily = SerifFamily,
+            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+            fontSize = 150.sp,
+            lineHeight = 150.sp,
+            color = onCard.copy(alpha = 0.09f),
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.align(Alignment.BottomStart).wrapContentWidth(Alignment.Start, unbounded = true)
+                .offset(x = (-14).dp, y = 52.dp),
+        )
+        Column(Modifier.padding(top = 20.dp, bottom = 18.dp)) {
+            Row(Modifier.padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+                Sticker(mood?.word ?: "No budget", Vibe.Sun, Vibe.Ink, rotation = -6f)
+                Spacer(Modifier.width(10.dp))
+                if (daysLeft > 0) Text("$daysLeft days to go", style = MaterialTheme.typography.labelMedium, color = onCard.copy(alpha = 0.8f))
+            }
+            Spacer(Modifier.height(30.dp))
+            OdometerText(
+                Money.formatWhole(left?.let { abs(it) } ?: net, currency),
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontFamily = MaterialTheme.typography.bodyLarge.fontFamily, fontWeight = FontWeight.Black, fontSize = 54.sp,
+                    letterSpacing = (-1).sp,
+                ),
+                color = onCard,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            Text(
+                serifRich(
+                    when {
+                        left == null -> "*balance* this month"
+                        left >= 0 -> "*left* to spend"
+                        else -> "*over* budget"
+                    }
+                ),
+                fontFamily = SerifFamily, fontSize = 24.sp, color = onCard,
+                modifier = Modifier.padding(horizontal = 22.dp),
+            )
+            if (limit != null) {
                 Text(
-                    serifRich(mood?.headline ?: "How's your *money* feeling today?"),
-                    fontFamily = SerifFamily, fontSize = 30.sp, lineHeight = 33.sp, color = onCard,
+                    "${Money.formatWhole(spent, currency)} spent of ${Money.compact(limit, currency)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = onCard.copy(alpha = 0.75f),
+                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 2.dp),
                 )
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    when {
-                        limit == null -> "Set a monthly budget and I'll read your spending vibe."
-                        else -> {
-                            val left = limit - spent
-                            val daysLeft = if (month == YearMonth.now()) month.lengthOfMonth() - LocalDate.now().dayOfMonth + 1 else 0
-                            buildString {
-                                append(Money.formatWhole(spent, currency)).append(" of ").append(Money.compact(limit, currency))
-                                append(if (left >= 0) " · ${Money.compact(left, currency)} left" else " · ${Money.compact(abs(left), currency)} over")
-                                if (daysLeft > 0) append(" · $daysLeft days to go")
-                            }
-                        }
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = onCard.copy(alpha = 0.8f),
-                )
+                MoodStrip(mood, onCard)
             }
-            SpendingBuddy(mood, size = 108.dp)
-        }
-        if (hasBudget) {
-            Spacer(Modifier.height(10.dp))
-            MoodStrip(mood, onCard)
-        }
-        Spacer(Modifier.height(14.dp))
-        Row(Modifier.padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val addSrc = remember { MutableInteractionSource() }
-            Button(
-                onClick = onAdd,
-                interactionSource = addSrc,
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Vibe.Ink),
-                modifier = Modifier.weight(1f).height(48.dp).pressScale(addSrc).testTag("add_expense"),
-            ) {
-                Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Add expense", fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val addSrc = remember { MutableInteractionSource() }
+                Button(
+                    onClick = onAdd,
+                    interactionSource = addSrc,
+                    colors = ButtonDefaults.buttonColors(containerColor = Vibe.Cream, contentColor = Vibe.Ink),
+                    border = BorderStroke(1.5.dp, Vibe.Ink),
+                    modifier = Modifier.weight(1f).height(50.dp).pressScale(addSrc).testTag("add_expense"),
+                ) {
+                    Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Add expense", fontWeight = FontWeight.Bold)
+                }
+                val secondSrc = remember { MutableInteractionSource() }
+                OutlinedButton(
+                    onClick = if (limit != null) onIncome else onBudget,
+                    interactionSource = secondSrc,
+                    border = BorderStroke(1.5.dp, onCard.copy(alpha = 0.7f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = onCard),
+                    modifier = Modifier.height(50.dp).pressScale(secondSrc),
+                ) { Text(if (limit != null) "Income" else "Set budget") }
             }
-            val secondSrc = remember { MutableInteractionSource() }
-            OutlinedButton(
-                onClick = if (hasBudget) onIncome else onBudget,
-                interactionSource = secondSrc,
-                border = BorderStroke(1.dp, onCard.copy(alpha = 0.6f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = onCard),
-                modifier = Modifier.height(48.dp).pressScale(secondSrc),
-            ) { Text(if (hasBudget) "Income" else "Set budget") }
         }
     }
 }
@@ -447,7 +575,7 @@ private fun BudgetRingTile(spent: Long, income: Long, limit: Long?, currency: St
             .pressScale(src, 0.97f)
             .clip(RoundedCornerShape(28.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(28.dp))
+            .border(1.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), RoundedCornerShape(28.dp))
             .clickable(interactionSource = src, indication = androidx.compose.material3.ripple(), onClick = onClick)
             .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -477,27 +605,28 @@ private fun GradientTile(
     amount: Long,
     currency: String,
     icon: ImageVector,
-    colors: List<Color>,
+    color: Color,
     content: Color,
     modifier: Modifier,
 ) {
     Column(
         modifier
             .fillMaxWidth()
-            .shadow(10.dp, RoundedCornerShape(24.dp), ambientColor = colors.first(), spotColor = colors.first())
             .clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(colors))
+            .background(color)
+            .border(1.5.dp, Vibe.Ink, RoundedCornerShape(24.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, fontFamily = SerifFamily, fontSize = 18.sp, color = content, modifier = Modifier.weight(1f))
-            Box(Modifier.size(26.dp).clip(CircleShape).background(content.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+            Text(label, fontFamily = SerifFamily, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontSize = 20.sp,
+                color = content, modifier = Modifier.weight(1f))
+            Box(Modifier.size(26.dp).clip(CircleShape).border(1.5.dp, content, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = content, modifier = Modifier.size(15.dp))
             }
         }
         AnimatedMoneyText(amount, currency, MaterialTheme.typography.titleLarge.copy(fontFamily = MaterialTheme.typography.bodyLarge.fontFamily),
-            color = content, fontWeight = FontWeight.Bold, whole = true)
+            color = content, fontWeight = FontWeight.Black, whole = true)
     }
 }
 
@@ -515,7 +644,8 @@ private fun CelebrationCard(month: YearMonth, savedMinor: Long, currency: String
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(listOf(Vibe.Sun, Vibe.Coral)))
+            .background(Vibe.Sun)
+            .border(1.5.dp, Vibe.Ink, RoundedCornerShape(24.dp))
             .clickable(onClick = onClick)
             .padding(18.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -524,8 +654,15 @@ private fun CelebrationCard(month: YearMonth, savedMinor: Long, currency: String
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(serifRich("You *nailed* ${Dates.monthYear(month).substringBefore(' ')}!"), fontFamily = SerifFamily, fontSize = 22.sp, color = Vibe.Ink)
-            Text("Stayed under budget with ${Money.formatWhole(savedMinor, currency)} to spare. Tap to celebrate again.",
+            Text("Under budget by ${Money.formatWhole(savedMinor, currency)}.",
                 style = MaterialTheme.typography.bodySmall, color = Vibe.Ink.copy(alpha = 0.8f))
         }
     }
+}
+
+/** Lets a child stretch past the grid's side padding to the screen edges. */
+private fun Modifier.fullBleed(extra: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
+    val px = extra.roundToPx()
+    val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + px * 2, maxWidth = constraints.maxWidth + px * 2))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-px, 0) }
 }

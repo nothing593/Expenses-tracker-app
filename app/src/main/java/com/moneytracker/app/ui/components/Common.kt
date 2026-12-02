@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
 import com.moneytracker.app.ui.theme.SerifFamily
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
@@ -122,8 +123,11 @@ private fun ColumnScope.SectionCardBody(
 
 @Composable
 fun CategoryIcon(category: Category, size: Dp = 40.dp) {
+    val ink = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
     Box(
-        Modifier.size(size).clip(CircleShape).background(category.color.copy(alpha = 0.16f)),
+        Modifier.size(size).drawBehind {
+            doodleCircle(ink, seed = category.ordinal, strokeWidth = 1.4.dp.toPx(), fill = category.color.copy(alpha = 0.2f))
+        },
         contentAlignment = Alignment.Center,
     ) {
         Icon(category.icon, contentDescription = null, tint = category.color, modifier = Modifier.size(size * 0.55f))

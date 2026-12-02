@@ -54,9 +54,13 @@ class AppViewModel(private val app: MoneyTrackerApp) : ViewModel() {
 
     // Transactions
     suspend fun transaction(id: Long) = repo.transaction(id)
+    /** Newly added transactions, so Penny can react to them. */
+    private val _added = MutableSharedFlow<TransactionEntity>(extraBufferCapacity = 4)
+    val added: SharedFlow<TransactionEntity> = _added
+
     fun saveTransaction(t: TransactionEntity) = viewModelScope.launch {
         repo.saveTransaction(t)
-        _successes.tryEmit(if (t.id == 0L) "Saved" else "Updated")
+        if (t.id == 0L) _added.tryEmit(t) else _successes.tryEmit("Updated")
     }
     fun deleteTransaction(t: TransactionEntity) = viewModelScope.launch { repo.deleteTransaction(t) }
     fun restoreTransaction(t: TransactionEntity) = viewModelScope.launch { repo.restoreTransaction(t) }

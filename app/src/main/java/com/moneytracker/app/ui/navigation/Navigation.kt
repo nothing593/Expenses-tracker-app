@@ -39,6 +39,10 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.moneytracker.app.ui.components.ConfettiOverlay
+import com.moneytracker.app.ui.components.LocalPenny
+import com.moneytracker.app.ui.components.PennyState
+import com.moneytracker.app.ui.components.paperGrain
+import androidx.compose.foundation.border
 import com.moneytracker.app.ui.components.ConfettiState
 import com.moneytracker.app.ui.components.LocalConfetti
 import com.moneytracker.app.ui.theme.LocalMoneyColors
@@ -147,6 +151,8 @@ fun MoneyTrackerRoot(viewModel: AppViewModel, settings: AppSettings, openSubscri
     }
     val snackbar = remember { SnackbarHostState() }
     val success = remember { SuccessState() }
+    val confetti = remember { ConfettiState() }
+    val penny = remember { PennyState() }
     val view = LocalView.current
     val backStack by nav.currentBackStackEntryAsState()
     val onMain = backStack?.destination?.route.let { it == null || it == MAIN }
@@ -162,11 +168,18 @@ fun MoneyTrackerRoot(viewModel: AppViewModel, settings: AppSettings, openSubscri
                 view.confirmHaptic()
             }
         }
+        launch {
+            viewModel.added.collect { t ->
+                view.confirmHaptic()
+                if (pager.currentPage == TopLevel.HOME.ordinal) penny.react(t) else success.show("Saved")
+            }
+        }
     }
 
-    val confetti = remember { ConfettiState() }
-    CompositionLocalProvider(LocalSnackbar provides snackbar, LocalSuccess provides success, LocalConfetti provides confetti) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(
+        LocalSnackbar provides snackbar, LocalSuccess provides success, LocalConfetti provides confetti, LocalPenny provides penny,
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize().paperGrain(LocalMoneyColors.current.dark)) {
             val wide = maxWidth >= 600.dp
             val showPill = !wide && onMain
             Row(Modifier.fillMaxSize()) {
@@ -290,7 +303,7 @@ private fun PillNavBar(pager: PagerState, vertical: Boolean, onSelect: (TopLevel
     Surface(
         shape = CircleShape,
         color = pillColor,
-        shadowElevation = 14.dp,
+        shadowElevation = 6.dp,
         border = if (dark) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
     ) {
         val inner = @Composable {
@@ -323,8 +336,8 @@ private fun PillNavBar(pager: PagerState, vertical: Boolean, onSelect: (TopLevel
                         if (vertical) translationX = (item.toPx() - dot.toPx()) / 2 else translationY = (item.toPx() - dot.toPx()) / 2
                     }
                     .size(dot)
-                    .shadow(10.dp, CircleShape, ambientColor = Vibe.Coral, spotColor = Vibe.Coral)
-                    .background(Brush.linearGradient(listOf(Vibe.Coral, Vibe.CoralDeep)), CircleShape),
+                    .background(Vibe.Coral, CircleShape)
+                    .border(1.5.dp, Vibe.Ink, CircleShape),
             )
             if (vertical) Column { inner() } else Row { inner() }
         }
