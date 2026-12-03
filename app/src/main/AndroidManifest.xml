@@ -4,11 +4,6 @@
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Payment detection: read bank SMS on this phone only. -->
-    <uses-permission android:name="android.permission.RECEIVE_SMS" />
-    <uses-permission android:name="android.permission.READ_SMS" />
-    <uses-feature android:name="android.hardware.telephony" android:required="false" />
-
     <!--
         Privacy guarantee: no internet access, ever. Android blocks all network use for apps
         without this permission, so nothing can leave the phone. tools:node="remove" also strips
@@ -37,28 +32,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <receiver
-            android:name=".sms.SmsReceiver"
-            android:exported="true"
-            android:permission="android.permission.BROADCAST_SMS">
-            <intent-filter>
-                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
-            </intent-filter>
-        </receiver>
-        <!-- Reads payment notifications from UPI apps only; you switch it on in Android's Notification access. -->
-        <service
-            android:name=".sms.UpiNotificationListener"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
-        <receiver
-            android:name=".sms.PaymentActionReceiver"
-            android:exported="false" />
 
         <!-- WorkManager is initialized on demand via MoneyTrackerApp (Configuration.Provider). -->
         <provider

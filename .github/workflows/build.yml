@@ -16,10 +16,10 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --tests 'com.moneytracker.app.LogicTest'
+        run: ./gradlew :app:testPlainDebugUnitTest --tests 'com.moneytracker.app.LogicTest' --tests 'com.moneytracker.app.sms.*Parser*'
       - name: Build release APK
-        run: ./gradlew :app:assembleRelease
+        run: ./gradlew :app:assemblePlainRelease :app:assembleAutodetectRelease
       - uses: actions/upload-artifact@v4
         with:
           name: MoneyTracker-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: app/build/outputs/apk/*/release/*.apk

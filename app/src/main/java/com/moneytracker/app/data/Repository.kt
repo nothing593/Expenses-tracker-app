@@ -120,6 +120,13 @@ class Repository(private val db: AppDatabase) {
         }
     }
 
+    /** Adds everything brought over from the original app in one go. */
+    suspend fun importLegacy(r: LegacyImport.Result) = db.withTransaction {
+        if (r.transactions.isNotEmpty()) txDao.insertAll(r.transactions)
+        r.budgets.forEach { budgetDao.upsert(it) }
+        r.subscriptions.forEach { subDao.upsert(it) }
+    }
+
     suspend fun clearAll() {
         db.withTransaction {
             txDao.deleteAll()

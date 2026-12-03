@@ -135,6 +135,7 @@ class ScreenshotTest {
     /** Bank SMS detection: the Home card, the review list and the settings section. */
     @Test @Config(qualifiers = "w393dp-h852dp-xxhdpi")
     fun detectedPayments() {
+        org.junit.Assume.assumeTrue("Only in the autodetect build", com.moneytracker.app.BuildConfig.AUTO_DETECT)
         val app = ApplicationProvider.getApplicationContext<MoneyTrackerApp>()
         runBlocking {
             app.container.repository.loadSampleData()

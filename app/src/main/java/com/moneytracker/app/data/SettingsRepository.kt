@@ -22,6 +22,8 @@ data class AppSettings(
     val smsDetection: Boolean = false,
     /** Read payment notifications from UPI apps. Off until you turn it on. */
     val upiDetection: Boolean = false,
+    /** Whether data from the original app (1.0) has already been brought across. */
+    val legacyImported: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -36,6 +38,7 @@ class SettingsRepository(private val context: Context) {
         val celebrated = stringPreferencesKey("celebrated_month")
         val sms = booleanPreferencesKey("sms_detection")
         val upi = booleanPreferencesKey("upi_detection")
+        val legacy = booleanPreferencesKey("legacy_imported")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -49,6 +52,7 @@ class SettingsRepository(private val context: Context) {
             celebratedMonth = p[Keys.celebrated] ?: "",
             smsDetection = p[Keys.sms] ?: false,
             upiDetection = p[Keys.upi] ?: false,
+            legacyImported = p[Keys.legacy] ?: false,
         )
     }
 
@@ -58,6 +62,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setReminders(enabled: Boolean) = context.dataStore.edit { it[Keys.reminders] = enabled }
     suspend fun setUserName(name: String) = context.dataStore.edit { it[Keys.name] = name.trim().take(30) }
     suspend fun setSmsDetection(on: Boolean) = context.dataStore.edit { it[Keys.sms] = on }
+    suspend fun setLegacyImported() = context.dataStore.edit { it[Keys.legacy] = true }
     suspend fun setUpiDetection(on: Boolean) = context.dataStore.edit { it[Keys.upi] = on }
     suspend fun setCelebrated(month: String) = context.dataStore.edit { it[Keys.celebrated] = month }
 }

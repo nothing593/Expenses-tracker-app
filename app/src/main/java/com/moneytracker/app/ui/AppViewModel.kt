@@ -9,6 +9,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.moneytracker.app.MoneyTrackerApp
 import com.moneytracker.app.data.AppSettings
 import com.moneytracker.app.data.BudgetEntity
+import com.moneytracker.app.data.LegacyImport
+import kotlinx.coroutines.flow.first
 import com.moneytracker.app.data.PendingPayment
 import com.moneytracker.app.sms.PaymentDetector
 import com.moneytracker.app.data.SubscriptionEntity
@@ -25,9 +27,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Clock
+import java.time.LocalDate
 import java.time.YearMonth
 
-class AppViewModel(private val app: MoneyTrackerApp) : ViewModel() {
+class AppViewModel(
+    private val app: MoneyTrackerApp,
+    /** Source of "today"; replaceable in tests to simulate a new month starting. */
+    var clock: Clock = Clock.systemDefaultZone(),
+) : ViewModel() {
     private val repo = app.container.repository
     private val settingsRepo = app.container.settings
 
@@ -45,9 +53,31 @@ class AppViewModel(private val app: MoneyTrackerApp) : ViewModel() {
     val pending: StateFlow<List<PendingPayment>> = repo.pending
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    private val _month = MutableStateFlow(YearMonth.now())
+    private val _month = MutableStateFlow(YearMonth.now(clock))
     val month: StateFlow<YearMonth> = _month.asStateFlow()
-    fun setMonth(m: YearMonth) { _month.value = m }
+
+    private val _today = MutableStateFlow(LocalDate.now(clock))
+    /** Changes when the date changes, so date-based numbers (days left, "Today") refresh. */
+    val today: StateFlow<LocalDate> = _today.asStateFlow()
+
+    /** True while you're looking at the current month; then a new month starting moves you along with it. */
+    private var followsCurrentMonth = true
+
+    fun setMonth(m: YearMonth) {
+        _month.value = m
+        followsCurrentMonth = m == YearMonth.now(clock)
+    }
+
+    /**
+     * Call when the app comes to the foreground or the date changes. Android can keep the app in
+     * memory for days, so without this it would stay on last month after the 1st.
+     */
+    fun onDateMaybeChanged() {
+        val now = LocalDate.now(clock)
+        _today.value = now
+        val current = YearMonth.from(now)
+        if (followsCurrentMonth && _month.value != current) _month.value = current
+    }
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages
@@ -56,6 +86,22 @@ class AppViewModel(private val app: MoneyTrackerApp) : ViewModel() {
     /** Confirmations shown with the animated check mark. */
     private val _successes = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val successes: SharedFlow<String> = _successes
+
+    init {
+        // First launch after installing over the original app: bring its data across once.
+        viewModelScope.launch {
+            val s = settingsRepo.settings.first()
+            if (s.legacyImported) return@launch
+            val result = withContext(Dispatchers.IO) { runCatching { LegacyImport.read(app) }.getOrNull() }
+            if (result != null && !result.isEmpty) {
+                repo.importLegacy(result)
+                result.currencyCode?.let { settingsRepo.setCurrency(it) }
+                if (s.userName.isBlank()) result.userName?.let { settingsRepo.setUserName(it) }
+                toast("Brought over ${result.transactions.size} transactions from your old app")
+            }
+            settingsRepo.setLegacyImported()
+        }
+    }
 
     // Transactions
     suspend fun transaction(id: Long) = repo.transaction(id)

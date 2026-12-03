@@ -190,6 +190,7 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                     trailingContent = { Switch(settings.remindersEnabled, { toggleReminders(it) }) },
                 )
 
+                if (BuildConfig.AUTO_DETECT) {
                 Header("Auto-detect payments")
                 ListItem(
                     colors = itemColors,
@@ -229,6 +230,7 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                     headlineContent = { Text("To review") },
                     supportingContent = { Text(if (pending.isEmpty()) "Nothing waiting" else "${pending.size} waiting") },
                 )
+                }
 
                 Header("Data")
                 ListItem(

@@ -43,6 +43,29 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // A new day (or month) can start while the app sits in the background.
+    private val dateChanged = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) = viewModel.onDateMaybeChanged()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        viewModel.onDateMaybeChanged()
+        val filter = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, dateChanged, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+    }
+
+    override fun onStop() {
+        unregisterReceiver(dateChanged)
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)

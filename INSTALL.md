@@ -1,6 +1,17 @@
 # Installing Money Tracker (phone only)
 
-Money Tracker can read bank SMS to spot payments. Android treats SMS access as sensitive, so an app
+There are two builds:
+
+- **MoneyTracker-…-plain.apk** (recommended): no SMS or notification reading. Installs like any app:
+  open the APK, allow "Install unknown apps" if asked, tap Install. **You can skip everything below.**
+- **MoneyTracker-…-autodetect.apk**: also detects payments from bank SMS and UPI app notifications.
+  Needs the steps below.
+
+To install over the **original 1.0 app** and keep its data, see [UPDATING.md](UPDATING.md).
+
+## Auto-detect build
+
+The auto-detect build can read bank SMS to spot payments. Android treats SMS access as sensitive, so an app
 installed outside the Play Store needs a few extra taps. In India, Google Play Protect also blocks
 installing such apps from a browser, WhatsApp or a file manager. That's why the earlier build would
 not install.
@@ -12,7 +23,7 @@ not install.
 
 ## 2. Install
 
-1. Open the downloaded `MoneyTracker-v2.5.0.apk`.
+1. Open the downloaded `MoneyTracker-v2.6.0-autodetect.apk`.
 2. If asked, allow **Install unknown apps** for the app you opened it from (Chrome, Files…).
 3. Tap **Install**. If you already have Money Tracker 2.x from these builds, it updates in place and keeps your data.
 

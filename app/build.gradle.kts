@@ -13,10 +13,40 @@ android {
         applicationId = "com.moneytracker.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "2.5.0"
+        versionCode = 8
+        versionName = "2.6.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
+    }
+
+    // Optional: sign with your own keystore (e.g. the one the original app was built with) so the APK
+    // installs as an update. Pass -PsignStoreFile=/path/to/debug.keystore; it is never committed.
+    val signStore = (project.findProperty("signStoreFile") as String?)?.let(::file)?.takeIf { it.exists() }
+    signingConfigs {
+        if (signStore != null) {
+            create("owner") {
+                storeFile = signStore
+                storePassword = project.findProperty("signStorePassword") as String? ?: "android"
+                keyAlias = project.findProperty("signKeyAlias") as String? ?: "androiddebugkey"
+                keyPassword = project.findProperty("signKeyPassword") as String? ?: "android"
+            }
+        }
+    }
+
+    // plain: no SMS or notification reading at all (default).
+    // autodetect: adds bank SMS and UPI app notification detection.
+    flavorDimensions += "detect"
+    productFlavors {
+        create("plain") {
+            dimension = "detect"
+            isDefault = true
+            buildConfigField("boolean", "AUTO_DETECT", "false")
+        }
+        create("autodetect") {
+            dimension = "detect"
+            versionNameSuffix = "-autodetect"
+            buildConfigField("boolean", "AUTO_DETECT", "true")
+        }
     }
 
     buildTypes {
@@ -26,7 +56,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Signed with the debug key so the optimized APK can be installed directly.
             // Replace with your own signing config before publishing to the Play Store.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("owner") ?: signingConfigs.getByName("debug")
         }
     }
 

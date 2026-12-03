@@ -24,7 +24,7 @@ class MoneyTrackerApp : Application(), Configuration.Provider {
         super.onCreate()
         container = AppContainer(this)
         Reminders.createChannel(this)
-        com.moneytracker.app.sms.PaymentDetector.createChannel(this)
+        if (BuildConfig.AUTO_DETECT) com.moneytracker.app.sms.PaymentDetector.createChannel(this)
         Reminders.schedule(this)
     }
 }

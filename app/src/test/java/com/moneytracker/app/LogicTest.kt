@@ -73,4 +73,17 @@ class LogicTest {
         assertEquals(500L, s.dailyExpense[1])
         assertEquals(Category.FOOD, s.byCategory.first().first)
     }
+
+    @Test fun csvFromOtherAppsDatesAndAmounts() {
+        assertEquals(LocalDate.of(2026, 11, 3), Csv.parseDate("03/11/2026"))
+        assertEquals(LocalDate.of(2026, 11, 3), Csv.parseDate("Nov 03, 2026"))
+        assertEquals(LocalDate.of(2026, 11, 3), Csv.parseDate("2026-11-03T10:15:00"))
+        assertEquals(LocalDate.of(2026, 11, 3), Csv.parseDate("03 Nov 2026 10:15"))
+        val r = Csv.import("Date,Description,Amount,Category\n03/11/2026,Lunch,₹250.00,Food\n04/11/2026,Refund,+120,Other\n")
+        assertEquals(2, r.transactions.size)
+        assertEquals(TransactionType.EXPENSE, r.transactions[0].type)
+        assertEquals(25000L, r.transactions[0].amountMinor)
+        assertEquals("Lunch", r.transactions[0].note)
+        assertEquals(TransactionType.INCOME, r.transactions[1].type)
+    }
 }

@@ -40,14 +40,17 @@ object Csv {
         var skipped = 0
         val result = rows.drop(1).filter { r -> r.any { it.isNotBlank() } }.mapNotNull { r ->
             fun get(i: Int?) = i?.let { r.getOrNull(it) }?.trim().orEmpty()
-            val date = runCatching { LocalDate.parse(get(dateCol)) }.getOrNull()
-            val rawAmount = get(amountCol).replace(",", "")
+            val date = parseDate(get(dateCol))
+            val rawAmount = get(amountCol).replace(",", "").replace("₹", "").replace("$", "").replace("Rs.", "").trim()
             val amount = runCatching { BigDecimal(rawAmount) }.getOrNull()
             if (date == null || amount == null || amount.signum() == 0) {
                 skipped++; return@mapNotNull null
             }
             val typeText = get(typeCol).lowercase()
-            val type = if (typeText.startsWith("inc") || typeText == "credit") {
+            // Without a type column, amounts count as expenses unless marked "+" (money in).
+            val type = if (typeText.startsWith("inc") || typeText == "credit" || typeText == "refund" ||
+                (typeCol == null && amount.signum() > 0 && rawAmount.startsWith("+"))
+            ) {
                 TransactionType.INCOME
             } else {
                 TransactionType.EXPENSE
@@ -70,6 +73,18 @@ object Csv {
             )
         }
         return ImportResult(result, skipped)
+    }
+
+    private val dateFormats = listOf(
+        "yyyy-MM-dd", "dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "d-M-yyyy", "MM/dd/yyyy",
+        "MMM dd, yyyy", "MMM d, yyyy", "dd MMM yyyy", "d MMM yyyy", "dd-MMM-yyyy", "yyyy/MM/dd",
+    ).map { java.time.format.DateTimeFormatter.ofPattern(it, java.util.Locale.ENGLISH) }
+
+    /** Accepts ISO dates and the common formats other apps export (with or without a time part). */
+    internal fun parseDate(raw: String): LocalDate? {
+        val s = raw.trim().substringBefore('T').let { if (Regex("""\d{1,2}:\d{2}""").containsMatchIn(it)) it.substringBeforeLast(' ') else it }.trim()
+        if (s.isEmpty()) return null
+        return dateFormats.firstNotNullOfOrNull { f -> runCatching { LocalDate.parse(s, f) }.getOrNull() }
     }
 
     private fun escape(s: String): String =

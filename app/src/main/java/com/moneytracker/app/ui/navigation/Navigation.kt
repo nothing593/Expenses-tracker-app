@@ -87,6 +87,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -384,7 +385,10 @@ private fun MainPager(
     ) { page ->
         // Only the visible tab shows snackbars, so a message never appears twice mid-swipe.
         val idle = remember { SnackbarHostState() }
+        // Rebuild the tab when the date changes, so "today", days left and the month are never stale.
+        val today by vm.today.collectAsStateWithLifecycle()
         CompositionLocalProvider(LocalSnackbar provides if (page == pager.currentPage) snackbar else idle) {
+          androidx.compose.runtime.key(today) {
             when (TopLevel.entries[page]) {
                 TopLevel.HOME -> HomeScreen(vm, settings, nav)
                 TopLevel.TRANSACTIONS -> TransactionsScreen(vm, settings, nav)
@@ -392,6 +396,7 @@ private fun MainPager(
                 TopLevel.BUDGETS -> BudgetsScreen(vm, settings, nav)
                 TopLevel.SUBSCRIPTIONS -> SubscriptionsScreen(vm, settings, nav)
             }
+          }
         }
     }
 }

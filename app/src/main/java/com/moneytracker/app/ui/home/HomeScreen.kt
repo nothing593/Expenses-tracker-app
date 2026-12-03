@@ -88,6 +88,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.moneytracker.app.BuildConfig
 import com.moneytracker.app.data.AppSettings
 import com.moneytracker.app.data.BudgetEntity
 import com.moneytracker.app.data.TransactionType
@@ -286,7 +287,7 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                 }
             }
 
-            if (pending.isNotEmpty()) {
+            if (BuildConfig.AUTO_DETECT && pending.isNotEmpty()) {
                 item(key = "review", span = StaggeredGridItemSpan.FullLine) {
                     Row(
                         Modifier.fillMaxWidth()
