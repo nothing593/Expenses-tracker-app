@@ -361,10 +361,12 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                         GradientTile(
                             "Income", stats.income, currency, Icons.Filled.ArrowDownward, Vibe.Pink, Vibe.Ink,
                             Modifier.align(Alignment.TopCenter).height(108.dp).graphicsLayer { rotationZ = -3f }.tiltOnTouch(),
+                            onClick = { vm.showHistory(TransactionType.INCOME); nav.tab(TopLevel.TRANSACTIONS) },
                         )
                         GradientTile(
                             "Spent", stats.expense, currency, Icons.Filled.ArrowUpward, Vibe.Cobalt, Vibe.OnDark,
                             Modifier.align(Alignment.BottomCenter).height(108.dp).zIndex(1f).graphicsLayer { rotationZ = 2.5f }.tiltOnTouch(),
+                            onClick = { vm.showHistory(TransactionType.EXPENSE); nav.tab(TopLevel.TRANSACTIONS) },
                         )
                     }
                 }
@@ -652,13 +654,19 @@ private fun GradientTile(
     color: Color,
     content: Color,
     modifier: Modifier,
+    onClick: () -> Unit,
 ) {
+    val src = remember { MutableInteractionSource() }
     Column(
         modifier
             .fillMaxWidth()
+            .pressScale(src, 0.96f)
             .clip(RoundedCornerShape(24.dp))
             .background(color)
             .border(1.5.dp, Vibe.Ink, RoundedCornerShape(24.dp))
+            .clickable(interactionSource = src, indication = androidx.compose.material3.ripple(),
+                onClickLabel = "Show ${label.lowercase()} in History", onClick = onClick)
+            .testTag("tile_${label.lowercase()}")
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {

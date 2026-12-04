@@ -83,6 +83,17 @@ fun TransactionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) 
     var query by rememberSaveable { mutableStateOf("") }
     var typeFilter by rememberSaveable { mutableStateOf<TransactionType?>(null) }
     var categoryFilter by rememberSaveable { mutableStateOf<Category?>(null) }
+
+    // Opened from the Income / Spent tiles on Home: show just that type.
+    val requested by vm.historyFilter.collectAsStateWithLifecycle()
+    LaunchedEffect(requested) {
+        val type = requested ?: return@LaunchedEffect
+        typeFilter = type
+        categoryFilter = null
+        query = ""
+        searching = false
+        vm.consumeHistoryFilter()
+    }
     var categoryMenu by remember { mutableStateOf(false) }
 
     val filtered = remember(all, month, query, typeFilter, categoryFilter) {
@@ -149,7 +160,8 @@ fun TransactionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) 
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { nav.addTransaction() },
+                // When looking at income, + adds income
+                onClick = { nav.addTransaction(if (typeFilter == TransactionType.INCOME) TransactionType.INCOME else TransactionType.EXPENSE) },
                 modifier = Modifier.testTag("fab").pressScale(fabSource),
                 interactionSource = fabSource,
                 containerColor = MaterialTheme.colorScheme.primary,

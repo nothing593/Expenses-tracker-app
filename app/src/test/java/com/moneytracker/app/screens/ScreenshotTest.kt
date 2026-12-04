@@ -157,6 +157,31 @@ class ScreenshotTest {
         }
     }
 
+    /** Tapping the Income / Spent tiles opens History filtered to that type. */
+    @Test @Config(qualifiers = "w411dp-h914dp-xxhdpi")
+    fun incomeAndSpentTilesOpenFilteredHistory() {
+        val app = ApplicationProvider.getApplicationContext<MoneyTrackerApp>()
+        runBlocking { app.container.repository.loadSampleData() }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.mainClock.advanceTimeBy(1500)
+            // Scroll the tiles to the middle of the screen, clear of the floating dock
+            compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.45f, durationMillis = 400) }
+            compose.mainClock.advanceTimeBy(1500)
+            compose.onNodeWithTag("tile_income").performClick()
+            compose.mainClock.advanceTimeBy(1500)
+            compose.onNode(hasText("Income") and androidx.compose.ui.test.isSelected()).assertExists()
+            compose.onAllNodes(hasText("Monthly salary")).onFirst().assertExists()
+            org.junit.Assert.assertTrue(compose.onAllNodes(hasText("Swiggy order")).fetchSemanticsNodes().isEmpty())
+            compose.onRoot().captureRoboImage("screenshots/tile_income_history.png")
+
+            tab("Home")
+            compose.onNodeWithTag("tile_spent").performClick()
+            compose.mainClock.advanceTimeBy(1500)
+            compose.onNode(hasText("Expenses") and androidx.compose.ui.test.isSelected()).assertExists()
+            org.junit.Assert.assertTrue(compose.onAllNodes(hasText("Monthly salary")).fetchSemanticsNodes().isEmpty())
+        }
+    }
+
     @Test @Config(qualifiers = "w411dp-h914dp-xxhdpi")
     fun lightHomeScrolled() = capture("light", emptyList()) {
         compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.1f, durationMillis = 300) }

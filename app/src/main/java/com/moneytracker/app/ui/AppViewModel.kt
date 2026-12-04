@@ -16,6 +16,7 @@ import com.moneytracker.app.sms.PaymentDetector
 import com.moneytracker.app.data.SubscriptionEntity
 import com.moneytracker.app.data.ThemeMode
 import com.moneytracker.app.data.TransactionEntity
+import com.moneytracker.app.data.TransactionType
 import com.moneytracker.app.util.Csv
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -59,6 +60,12 @@ class AppViewModel(
     private val _today = MutableStateFlow(LocalDate.now(clock))
     /** Changes when the date changes, so date-based numbers (days left, "Today") refresh. */
     val today: StateFlow<LocalDate> = _today.asStateFlow()
+
+    /** One-shot request for History to show only income or only expenses (set by the Home tiles). */
+    private val _historyFilter = MutableStateFlow<TransactionType?>(null)
+    val historyFilter: StateFlow<TransactionType?> = _historyFilter.asStateFlow()
+    fun showHistory(type: TransactionType) { _historyFilter.value = type }
+    fun consumeHistoryFilter() { _historyFilter.value = null }
 
     /** True while you're looking at the current month; then a new month starting moves you along with it. */
     private var followsCurrentMonth = true
