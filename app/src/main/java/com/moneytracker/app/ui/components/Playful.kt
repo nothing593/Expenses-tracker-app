@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
@@ -55,6 +56,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -320,3 +322,93 @@ class PennyState {
 }
 
 val LocalPenny = androidx.compose.runtime.staticCompositionLocalOf { PennyState() }
+
+// ---------------------------------------------------------------------------------------------
+// Doodle wallpaper
+// ---------------------------------------------------------------------------------------------
+
+private enum class Doodle { COIN, STAR, SQUIGGLE, PLUS, SPARKLE, RUPEE, CIRCLE, DOTS }
+
+private data class DoodleMark(val kind: Doodle, val x: Float, val y: Float, val size: Float, val rotation: Float)
+
+/**
+ * Faint hand-drawn money doodles repeated behind everything, so empty space feels like paper,
+ * not a blank screen. The colour comes from the theme, so it also follows wallpaper colours.
+ */
+fun Modifier.doodleBackground(): Modifier = composed {
+    val ink = androidx.compose.material3.MaterialTheme.colorScheme.onBackground.copy(alpha = 0.075f)
+    val accent = androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+    drawWithCache {
+        val tile = 168.dp.toPx()
+        val stroke = 1.6.dp.toPx()
+        val rnd = Random(29)
+        val marks = List(7) { i ->
+            DoodleMark(
+                kind = Doodle.entries[(i * 3 + rnd.nextInt(3)) % Doodle.entries.size],
+                // Spread marks in a loose grid inside the tile so they don't clump.
+                x = ((i % 3) + 0.2f + rnd.nextFloat() * 0.6f) / 3f * tile,
+                y = ((i / 3) + 0.2f + rnd.nextFloat() * 0.6f) / 3f * tile,
+                size = (14 + rnd.nextInt(10)).dp.toPx(),
+                rotation = rnd.nextFloat() * 360f,
+            )
+        }
+        onDrawBehind {
+            val cols = (size.width / tile).toInt() + 2
+            val rows = (size.height / tile).toInt() + 2
+            for (r in 0 until rows) for (c in 0 until cols) {
+                // Shift every other row by half a tile so the pattern doesn't read as a grid.
+                val ox = c * tile - (if (r % 2 == 1) tile / 2 else 0f)
+                val oy = r * tile
+                marks.forEachIndexed { i, m ->
+                    val color = if ((i + r + c) % 5 == 0) accent else ink
+                    rotate(m.rotation, Offset(ox + m.x, oy + m.y)) {
+                        drawDoodle(m.kind, Offset(ox + m.x, oy + m.y), m.size, color, stroke)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawDoodle(kind: Doodle, c: Offset, s: Float, color: Color, stroke: Float) {
+    val h = s / 2
+    val st = Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    when (kind) {
+        Doodle.COIN -> {
+            drawCircle(color, h, c, style = st)
+            drawCircle(color, h * 0.62f, c, style = Stroke(stroke * 0.7f))
+        }
+        Doodle.STAR -> repeat(4) { k ->
+            val a = k * PI.toFloat() / 4
+            drawLine(color, Offset(c.x - h * cos(a), c.y - h * sin(a)), Offset(c.x + h * cos(a), c.y + h * sin(a)), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+        Doodle.SQUIGGLE -> drawPath(Path().apply {
+            moveTo(c.x - h * 1.4f, c.y)
+            for (k in 0..3) {
+                val x0 = c.x - h * 1.4f + k * h * 0.7f
+                quadraticTo(x0 + h * 0.35f, c.y + (if (k % 2 == 0) -h * 0.6f else h * 0.6f), x0 + h * 0.7f, c.y)
+            }
+        }, color, style = st)
+        Doodle.PLUS -> {
+            drawLine(color, Offset(c.x - h * 0.6f, c.y), Offset(c.x + h * 0.6f, c.y), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(color, Offset(c.x, c.y - h * 0.6f), Offset(c.x, c.y + h * 0.6f), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+        Doodle.SPARKLE -> drawPath(Path().apply {
+            moveTo(c.x, c.y - h)
+            quadraticTo(c.x, c.y, c.x + h, c.y)
+            quadraticTo(c.x, c.y, c.x, c.y + h)
+            quadraticTo(c.x, c.y, c.x - h, c.y)
+            quadraticTo(c.x, c.y, c.x, c.y - h)
+        }, color, style = st)
+        Doodle.RUPEE -> drawPath(Path().apply {
+            // A loose ₹: two bars, a bowl and a leg
+            moveTo(c.x - h * 0.6f, c.y - h); lineTo(c.x + h * 0.6f, c.y - h)
+            moveTo(c.x - h * 0.6f, c.y - h * 0.45f); lineTo(c.x + h * 0.6f, c.y - h * 0.45f)
+            moveTo(c.x - h * 0.6f, c.y - h)
+            quadraticTo(c.x + h * 0.7f, c.y - h * 0.9f, c.x - h * 0.6f, c.y + h * 0.05f)
+            lineTo(c.x + h * 0.5f, c.y + h)
+        }, color, style = st)
+        Doodle.CIRCLE -> drawOval(color, Offset(c.x - h, c.y - h * 0.7f), androidx.compose.ui.geometry.Size(s, s * 0.7f), style = st)
+        Doodle.DOTS -> repeat(3) { k -> drawCircle(color, stroke * 1.1f, Offset(c.x - h * 0.6f + k * h * 0.6f, c.y)) }
+    }
+}

@@ -264,3 +264,11 @@ fun animatedFraction(target: Float): Float {
     LaunchedEffect(target) { anim.animateTo(target, tween(700, easing = Motion.EmphasizedDecelerate)) }
     return anim.value
 }
+
+/** Top bars let the doodle wallpaper show through, and get a light veil once content scrolls under them. */
+@androidx.compose.material3.ExperimentalMaterial3Api
+@Composable
+fun transparentBarColors() = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+    containerColor = Color.Transparent,
+    scrolledContainerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.92f),
+)

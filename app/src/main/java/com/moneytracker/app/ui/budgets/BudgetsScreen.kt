@@ -97,8 +97,12 @@ fun BudgetsScreen(vm: AppViewModel, settings: AppSettings, @Suppress("UNUSED_PAR
     val fabSource = remember { MutableInteractionSource() }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        // Transparent screens don't get a text colour automatically; set it so text stays readable in dark mode.
+        contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = tabScreenInsets(),
-        topBar = { TopAppBar(title = { Text("Budgets", fontWeight = FontWeight.SemiBold) }) },
+        topBar = { TopAppBar(
+                    colors = com.moneytracker.app.ui.components.transparentBarColors(),title = { Text("Budgets", fontWeight = FontWeight.SemiBold) }) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 modifier = Modifier.testTag("fab").pressScale(fabSource),

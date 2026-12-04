@@ -111,8 +111,12 @@ fun SubscriptionEditScreen(vm: AppViewModel, settings: AppSettings, nav: Navigat
     }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        // Transparent screens don't get a text colour automatically; set it so text stays readable in dark mode.
+        contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground,
         topBar = {
             TopAppBar(
+                    colors = com.moneytracker.app.ui.components.transparentBarColors(),
                 navigationIcon = { IconButton(onClick = nav::back) { Icon(Icons.Filled.Close, "Close") } },
                 title = { Text(if (id == null) "Add bill" else "Edit bill", fontWeight = FontWeight.SemiBold) },
                 actions = {

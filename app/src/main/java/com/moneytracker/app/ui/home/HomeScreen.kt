@@ -136,6 +136,7 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
     val subs by vm.subscriptions.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
     val month by vm.month.collectAsStateWithLifecycle()
+    val today by vm.today.collectAsStateWithLifecycle()
     val currency = settings.currencyCode
     val snackbar = LocalSnackbar.current
     val confetti = LocalConfetti.current
@@ -208,6 +209,9 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
     }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        // Transparent screens don't get a text colour automatically; set it so text stays readable in dark mode.
+        contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = tabScreenInsets(),
         snackbarHost = { SnackbarHost(LocalSnackbar.current) },
     ) { padding ->
@@ -233,10 +237,10 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
             columns = StaggeredGridCells.Adaptive(340.dp),
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp,
-                top = padding.calculateTopPadding() + 8.dp,
+                top = padding.calculateTopPadding() + 4.dp,
                 bottom = padding.calculateBottomPadding() + 24.dp,
             ),
-            verticalItemSpacing = 14.dp,
+            verticalItemSpacing = 10.dp,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -255,7 +259,7 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
             item(key = "hero", span = StaggeredGridItemSpan.FullLine) {
                 Box(Modifier.enterAnimation(enter, "hero", 0)) {
                     HeroCard(
-                        modifier = Modifier.padding(top = 56.dp),
+                        modifier = Modifier.padding(top = 40.dp),
                         mood = mood,
                         net = stats.net,
                         spent = stats.expense,
@@ -270,7 +274,7 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                     Box(Modifier.align(Alignment.TopEnd).padding(end = 10.dp), contentAlignment = Alignment.BottomCenter) {
                         SpendingBuddy(
                             mood ?: SpendMood.BALANCED,
-                            size = 128.dp,
+                            size = 112.dp,
                             modifier = Modifier
                                 .graphicsLayer {
                                     transformOrigin = TransformOrigin(0.5f, 1f)
@@ -283,7 +287,7 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                         )
                         FallingCoin(coin.value, Modifier.align(Alignment.TopCenter).padding(top = 20.dp))
                     }
-                    SpeechBubble(bubble, Modifier.align(Alignment.TopEnd).padding(end = 128.dp, top = 4.dp).widthIn(max = 210.dp))
+                    SpeechBubble(bubble, Modifier.align(Alignment.TopEnd).padding(end = 116.dp, top = 0.dp).widthIn(max = 210.dp))
                 }
             }
 
@@ -313,7 +317,7 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                 val catLine = stats.byCategory.take(6).map { (c, a) -> "${c.label} ${Money.formatWhole(a, currency)}" }
                 val billLine = upcoming.map { "${it.name} ${Money.formatWhole(it.amountMinor, currency)} · ${Dates.dueLabel(it.nextDueDate)}" }
                 if (catLine.isNotEmpty() || billLine.isNotEmpty()) {
-                    Box(Modifier.fullBleed(28.dp).padding(vertical = 10.dp)) {
+                    Box(Modifier.fullBleed(28.dp).padding(vertical = 2.dp)) {
                         TickerBand(
                             catLine.ifEmpty { listOf("${Money.formatWhole(todaySpent, currency)} today") },
                             background = Vibe.Coral, content = Vibe.Cream, tilt = -3f,
@@ -321,11 +325,20 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                         if (billLine.isNotEmpty()) {
                             TickerBand(
                                 listOf("Next up") + billLine, background = Vibe.Sun, content = Vibe.Ink, tilt = 2.5f,
-                                modifier = Modifier.padding(top = 34.dp),
+                                modifier = Modifier.padding(top = 30.dp),
                             )
                         }
                     }
                 }
+            }
+
+            item(key = "week", span = StaggeredGridItemSpan.FullLine) {
+                WeekStrip(
+                    transactions, currency, today,
+                    dailyAllowance = limit?.let { it / today.lengthOfMonth() },
+                    onOpen = { nav.editTransaction(it.id) },
+                    modifier = Modifier.enterAnimation(enter, "week", 1),
+                )
             }
 
             item(key = "month", span = StaggeredGridItemSpan.FullLine) { MonthSelector(month, vm::setMonth) }
@@ -339,7 +352,7 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
 
             // Bento: budget ring + income / spent tiles
             item(key = "bento") {
-                Row(Modifier.fillMaxWidth().height(208.dp).enterAnimation(enter, "bento", 1), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().height(196.dp).enterAnimation(enter, "bento", 1), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BudgetRingTile(stats.expense, stats.income, limit, currency, Modifier.weight(1.05f).fillMaxHeight().tiltOnTouch()) {
                         nav.tab(TopLevel.BUDGETS)
                     }
@@ -362,6 +375,12 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                     StatTile(Icons.Filled.Today, Money.formatWhole(todaySpent, currency), "spent today", Modifier.weight(1f))
                     StatTile(Icons.Filled.Speed, Money.formatWhole(stats.averageDaily, currency), "avg per day", Modifier.weight(1f))
                     StatTile(Icons.AutoMirrored.Filled.ReceiptLong, stats.transactions.size.toString(), "entries", Modifier.weight(1f))
+                }
+            }
+
+            item(key = "calendar") {
+                SectionCard(Modifier.enterAnimation(enter, "calendar", 3), title = "Spending calendar") {
+                    SpendCalendar(month, transactions, currency, today)
                 }
             }
 
@@ -470,7 +489,7 @@ private fun Header(name: String, streakDays: Int, onStreak: () -> Unit, onSettin
         in 12..16 -> "Good afternoon"
         else -> "Good evening"
     }
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(44.dp).clip(CircleShape).background(Vibe.Sun).border(1.5.dp, Vibe.Ink, CircleShape),
             contentAlignment = Alignment.Center,
@@ -527,13 +546,13 @@ private fun HeroCard(
             modifier = Modifier.align(Alignment.BottomStart).wrapContentWidth(Alignment.Start, unbounded = true)
                 .offset(x = (-14).dp, y = 52.dp),
         )
-        Column(Modifier.padding(top = 20.dp, bottom = 18.dp)) {
+        Column(Modifier.padding(top = 16.dp, bottom = 16.dp)) {
             Row(Modifier.padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
                 Sticker(mood?.word ?: "No budget", Vibe.Sun, Vibe.Ink, rotation = -6f)
                 Spacer(Modifier.width(10.dp))
                 if (daysLeft > 0) Text("$daysLeft days to go", style = MaterialTheme.typography.labelMedium, color = onCard.copy(alpha = 0.8f))
             }
-            Spacer(Modifier.height(30.dp))
+            Spacer(Modifier.height(16.dp))
             OdometerText(
                 Money.formatWhole(left?.let { abs(it) } ?: net, currency),
                 style = MaterialTheme.typography.displayLarge.copy(

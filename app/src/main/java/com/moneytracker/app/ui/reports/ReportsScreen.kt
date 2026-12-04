@@ -81,8 +81,12 @@ fun ReportsScreen(vm: AppViewModel, settings: AppSettings, @Suppress("UNUSED_PAR
     val enter = rememberEnterTracker()
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        // Transparent screens don't get a text colour automatically; set it so text stays readable in dark mode.
+        contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = tabScreenInsets(),
-        topBar = { TopAppBar(title = { Text("Reports", fontWeight = FontWeight.SemiBold) }) },
+        topBar = { TopAppBar(
+                    colors = com.moneytracker.app.ui.components.transparentBarColors(),title = { Text("Reports", fontWeight = FontWeight.SemiBold) }) },
         snackbarHost = { SnackbarHost(LocalSnackbar.current) },
     ) { padding ->
         LazyVerticalStaggeredGrid(

@@ -105,12 +105,16 @@ fun TransactionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) 
     val fabSource = remember { MutableInteractionSource() }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        // Transparent screens don't get a text colour automatically; set it so text stays readable in dark mode.
+        contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = tabScreenInsets(),
         topBar = {
             if (searching) {
                 val focus = remember { FocusRequester() }
                 LaunchedEffect(Unit) { focus.requestFocus() }
                 TopAppBar(
+                    colors = com.moneytracker.app.ui.components.transparentBarColors(),
                     navigationIcon = {
                         IconButton(onClick = { searching = false; query = "" }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Close search")
@@ -137,6 +141,7 @@ fun TransactionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) 
                 )
             } else {
                 TopAppBar(
+                    colors = com.moneytracker.app.ui.components.transparentBarColors(),
                     title = { Text("Transactions", fontWeight = FontWeight.SemiBold) },
                     actions = { IconButton(onClick = { searching = true }) { Icon(Icons.Filled.Search, "Search") } },
                 )

@@ -106,8 +106,12 @@ fun SubscriptionsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator)
     }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        // Transparent screens don't get a text colour automatically; set it so text stays readable in dark mode.
+        contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = tabScreenInsets(),
-        topBar = { TopAppBar(title = { Text("Bills & subscriptions", fontWeight = FontWeight.SemiBold) }) },
+        topBar = { TopAppBar(
+                    colors = com.moneytracker.app.ui.components.transparentBarColors(),title = { Text("Bills & subscriptions", fontWeight = FontWeight.SemiBold) }) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 modifier = Modifier.testTag("fab").pressScale(fabSource),

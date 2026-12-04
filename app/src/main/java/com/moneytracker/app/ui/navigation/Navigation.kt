@@ -42,6 +42,12 @@ import com.moneytracker.app.ui.components.ConfettiOverlay
 import com.moneytracker.app.ui.components.LocalPenny
 import com.moneytracker.app.ui.components.PennyState
 import com.moneytracker.app.ui.components.paperGrain
+import com.moneytracker.app.ui.components.doodleBackground
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.haze
+import dev.chrisbanes.haze.hazeChild
 import androidx.compose.foundation.border
 import com.moneytracker.app.ui.components.ConfettiState
 import com.moneytracker.app.ui.components.LocalConfetti
@@ -185,6 +191,7 @@ fun MoneyTrackerRoot(viewModel: AppViewModel, settings: AppSettings, openSubscri
     CompositionLocalProvider(
         LocalSnackbar provides snackbar, LocalSuccess provides success, LocalConfetti provides confetti, LocalPenny provides penny,
     ) {
+        val hazeState = remember { HazeState() }
         BoxWithConstraints(Modifier.fillMaxSize().paperGrain(LocalMoneyColors.current.dark)) {
             val wide = maxWidth >= 600.dp
             val showPill = !wide && onMain
@@ -207,10 +214,13 @@ fun MoneyTrackerRoot(viewModel: AppViewModel, settings: AppSettings, openSubscri
                     WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Start)
                 } else WindowInsets(0.dp)
                 CompositionLocalProvider(LocalNavBarSpace provides if (showPill) PillSpace else 0.dp) {
+                  // Everything in here (doodle background + screens) is what the glass dock blurs.
+                  Box(Modifier.weight(1f).fillMaxHeight().haze(hazeState)) {
+                    Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.background).doodleBackground())
                     NavHost(
                         navController = nav,
                         startDestination = MAIN,
-                        modifier = Modifier.weight(1f).consumeWindowInsets(consumed),
+                        modifier = Modifier.fillMaxSize().consumeWindowInsets(consumed),
                         enterTransition = { fadeIn(tween(ENTER_MS)) },
                         exitTransition = { fadeOut(tween(EXIT_MS)) },
                         popEnterTransition = { fadeIn(tween(ENTER_MS)) },
@@ -265,25 +275,24 @@ fun MoneyTrackerRoot(viewModel: AppViewModel, settings: AppSettings, openSubscri
                             popExitTransition = { sheetExit() },
                         ) { com.moneytracker.app.ui.review.ReviewScreen(viewModel, settings, navigator) }
                     }
+                  }
                 }
             }
 
-            // Phone: the pill floats over the content, with a soft fade so text never collides with it.
+            // Phone: a frosted-glass dock floats over the content; what's behind shows through, blurred.
             AnimatedVisibility(
                 visible = showPill,
                 modifier = Modifier.align(Alignment.BottomCenter),
                 enter = fadeIn(tween(ENTER_MS)) + slideInVertically(tween(ENTER_MS, easing = Motion.EmphasizedDecelerate)) { it },
                 exit = fadeOut(tween(EXIT_MS)) + slideOutVertically(tween(EXIT_MS, easing = Motion.EmphasizedAccelerate)) { it },
             ) {
-                val bg = MaterialTheme.colorScheme.background
                 Box(
                     Modifier.fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(bg.copy(alpha = 0f), bg.copy(alpha = 0.85f), bg)))
                         .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp),
+                        .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    PillNavBar(pager, vertical = false, onSelect = navigator::tab)
+                    PillNavBar(pager, vertical = false, onSelect = navigator::tab, hazeState = hazeState)
                 }
             }
             SuccessOverlay(success)
@@ -306,9 +315,23 @@ fun tabScreenInsets(): WindowInsets =
  * so it glides along with your finger while you swipe between tabs.
  */
 @Composable
-private fun PillNavBar(pager: PagerState, vertical: Boolean, onSelect: (TopLevel) -> Unit) {
+private fun PillNavBar(pager: PagerState, vertical: Boolean, onSelect: (TopLevel) -> Unit, hazeState: HazeState? = null) {
     val dark = LocalMoneyColors.current.dark
-    val pillColor = if (dark) MaterialTheme.colorScheme.surfaceContainerHigh else Vibe.Ink
+    val glass = hazeState != null
+    val pillColor = when {
+        glass -> Color.Transparent
+        dark -> MaterialTheme.colorScheme.surfaceContainerHigh
+        else -> Vibe.Ink
+    }
+    // Smoky glass: blurred content behind, a dark tint for contrast, a little grain.
+    // Phones before Android 12 can't blur, so they get a denser tint instead.
+    val glassStyle = HazeStyle(
+        backgroundColor = MaterialTheme.colorScheme.background,
+        tint = HazeTint(Vibe.Ink.copy(alpha = if (dark) 0.45f else 0.55f)),
+        blurRadius = 22.dp,
+        noiseFactor = 0.12f,
+        fallbackTint = HazeTint(Vibe.Ink.copy(alpha = 0.88f)),
+    )
     val item = 60.dp
     val dot = 48.dp
     val count = TopLevel.entries.size
@@ -316,13 +339,18 @@ private fun PillNavBar(pager: PagerState, vertical: Boolean, onSelect: (TopLevel
     Surface(
         shape = CircleShape,
         color = pillColor,
-        shadowElevation = 6.dp,
-        border = if (dark) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+        shadowElevation = if (glass) 0.dp else 6.dp,
+        border = when {
+            glass -> BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
+            dark -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            else -> null
+        },
+        modifier = if (hazeState != null) Modifier.clip(CircleShape).hazeChild(hazeState, glassStyle) else Modifier,
     ) {
         val inner = @Composable {
             TopLevel.entries.forEachIndexed { i, tab ->
                 val closeness = (1f - kotlin.math.abs(position - i)).coerceIn(0f, 1f)
-                val tint = lerp(Color(0xFF8E8B86), Color.White, closeness)
+                val tint = lerp(Color.White.copy(alpha = 0.62f), Color.White, closeness)
                 Box(
                     Modifier.size(item)
                         .clip(CircleShape)

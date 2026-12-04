@@ -11,6 +11,8 @@ A fast, offline expense tracker for Android, built with Kotlin and Jetpack Compo
 
 - **Playful illustrated design**: warm cream / charcoal paper-grain themes, flat coral, forest, pink, cobalt and sun colours, hand-drawn doodle outlines, editorial serif headlines (Instrument Serif, OFL) and a floating pill navigation bar whose coral dot follows your finger.
 - **Penny, your spending buddy**: sits on the hero card, changes colour, shape and face with your budget pace, catches a coin when you add an expense, jumps for income, and quips about your real numbers when tapped.
+- **Frosted-glass dock**: the floating navigation blurs whatever scrolls behind it (Haze; real blur on Android 12+, tinted glass on older phones), over a faint hand-drawn doodle wallpaper.
+- **This week & spending calendar**: Monday–Sunday day bubbles that fill with how much you spent (tap a day for its entries), and a month heatmap (tap a day for its total).
 - **Loud home screen**: giant odometer-rolling balance, the month name printed huge across the card, crossing ticker bands of categories and upcoming bills, overlapping sticker tiles, and cards that tilt under your finger.
 - **Extras**: a streak for days spent within your daily budget, and confetti when you finish a month under budget.
 - **Two builds**: `plain` (default, no SMS or notification access) and `autodetect` (adds the detection below).

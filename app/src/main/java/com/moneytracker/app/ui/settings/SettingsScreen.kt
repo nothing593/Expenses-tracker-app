@@ -121,8 +121,12 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
     }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        // Transparent screens don't get a text colour automatically; set it so text stays readable in dark mode.
+        contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground,
         topBar = {
             TopAppBar(
+                    colors = com.moneytracker.app.ui.components.transparentBarColors(),
                 navigationIcon = { IconButton(onClick = nav::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 title = { Text("Settings", fontWeight = FontWeight.SemiBold) },
             )

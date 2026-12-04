@@ -74,8 +74,12 @@ fun ReviewScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
     val chosen = remember { mutableStateMapOf<Long, Category>() }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        // Transparent screens don't get a text colour automatically; set it so text stays readable in dark mode.
+        contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground,
         topBar = {
             TopAppBar(
+                    colors = com.moneytracker.app.ui.components.transparentBarColors(),
                 navigationIcon = { IconButton(onClick = nav::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 title = { Text("To review") },
                 actions = {

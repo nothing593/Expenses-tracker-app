@@ -14,6 +14,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -157,7 +158,13 @@ class ScreenshotTest {
     }
 
     @Test @Config(qualifiers = "w411dp-h914dp-night-xxhdpi")
-    fun tallPhoneDark() = capture("dark", listOf("Budgets"))
+    fun tallPhoneDark() = capture("dark", listOf("Budgets")) {
+        tab("Home")
+        // Scroll down to the calendar, so the glass dock sits over busy content
+        compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.1f, durationMillis = 300) }
+        compose.mainClock.advanceTimeBy(1500)
+        compose.onRoot().captureRoboImage("screenshots/dark_home_scrolled.png")
+    }
 
     @Test @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
     fun phoneLandscape() = capture("landscape", listOf("History", "Reports"))
