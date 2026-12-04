@@ -462,6 +462,7 @@ fun HomeScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                     action = "See all",
                     onAction = { nav.tab(TopLevel.TRANSACTIONS) },
                     contentPadding = PaddingValues(bottom = 8.dp),
+                    glass = true,
                 ) {
                     val recent = transactions.take(6)
                     if (recent.isEmpty()) {

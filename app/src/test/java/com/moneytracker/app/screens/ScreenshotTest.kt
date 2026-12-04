@@ -157,6 +157,15 @@ class ScreenshotTest {
         }
     }
 
+    @Test @Config(qualifiers = "w411dp-h914dp-xxhdpi")
+    fun lightHomeScrolled() = capture("light", emptyList()) {
+        compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.1f, durationMillis = 300) }
+        compose.mainClock.advanceTimeBy(1500)
+        compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.3f, durationMillis = 300) }
+        compose.mainClock.advanceTimeBy(1500)
+        compose.onRoot().captureRoboImage("screenshots/light_home_scrolled.png")
+    }
+
     @Test @Config(qualifiers = "w411dp-h914dp-night-xxhdpi")
     fun tallPhoneDark() = capture("dark", listOf("Budgets")) {
         tab("Home")

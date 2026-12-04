@@ -80,11 +80,19 @@ fun SectionCard(
     onAction: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     onClick: (() -> Unit)? = null,
+    /** See-through card: the doodle wallpaper shows behind it. More solid than the dock. */
+    glass: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(24.dp)
-    val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    val cardColor = MaterialTheme.colorScheme.surfaceContainerLow
+    // Glass: the card is partly see-through, so the doodle wallpaper shows behind the list.
+    // A touch more solid than the dock, so text stays easy to read.
+    val colors = CardDefaults.cardColors(
+        containerColor = if (glass) cardColor.copy(alpha = 0.62f) else cardColor,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    )
+    val border = BorderStroke(1.dp, if (glass) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f) else MaterialTheme.colorScheme.outlineVariant)
     val body: @Composable ColumnScope.() -> Unit = {
         SectionCardBody(title, action, onAction, contentPadding, content)
     }
