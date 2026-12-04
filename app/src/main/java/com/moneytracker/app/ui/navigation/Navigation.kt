@@ -327,10 +327,10 @@ private fun PillNavBar(pager: PagerState, vertical: Boolean, onSelect: (TopLevel
     // Phones before Android 12 can't blur, so they get a denser tint instead.
     val glassStyle = HazeStyle(
         backgroundColor = MaterialTheme.colorScheme.background,
-        tint = HazeTint(Vibe.Ink.copy(alpha = if (dark) 0.45f else 0.55f)),
-        blurRadius = 22.dp,
-        noiseFactor = 0.12f,
-        fallbackTint = HazeTint(Vibe.Ink.copy(alpha = 0.88f)),
+        tint = HazeTint(Vibe.Ink.copy(alpha = if (dark) 0.28f else 0.34f)),
+        blurRadius = 16.dp,
+        noiseFactor = 0.1f,
+        fallbackTint = HazeTint(Vibe.Ink.copy(alpha = 0.7f)),
     )
     val item = 60.dp
     val dot = 48.dp
