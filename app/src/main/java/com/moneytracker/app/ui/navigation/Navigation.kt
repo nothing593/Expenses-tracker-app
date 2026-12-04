@@ -151,7 +151,13 @@ private const val ENTER_MS = 340
 private const val EXIT_MS = 220
 
 @Composable
-fun MoneyTrackerRoot(viewModel: AppViewModel, settings: AppSettings, openSubscriptionsSignal: Int, openReviewSignal: Int = 0) {
+fun MoneyTrackerRoot(
+    viewModel: AppViewModel,
+    settings: AppSettings,
+    openSubscriptionsSignal: Int,
+    openReviewSignal: Int = 0,
+    editRequest: Triple<String, Long, Int>? = null,
+) {
     val nav = rememberNavController()
     val pager = rememberPagerState { TopLevel.entries.size }
     val scope = rememberCoroutineScope()
@@ -166,6 +172,12 @@ fun MoneyTrackerRoot(viewModel: AppViewModel, settings: AppSettings, openSubscri
     val backStack by nav.currentBackStackEntryAsState()
     val onMain = backStack?.destination?.route.let { it == null || it == MAIN }
 
+    // "Change" on an automatically added payment opens it for editing.
+    LaunchedEffect(editRequest) {
+        val (kind, id, _) = editRequest ?: return@LaunchedEffect
+        if (kind == com.moneytracker.app.MainActivity.EXTRA_EDIT_SUBSCRIPTION) navigator.editSubscription(id)
+        else navigator.editTransaction(id)
+    }
     LaunchedEffect(openReviewSignal) {
         if (openReviewSignal > 0) navigator.review()
     }

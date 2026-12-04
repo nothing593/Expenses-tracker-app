@@ -23,7 +23,7 @@ not install.
 
 ## 2. Install
 
-1. Open the downloaded `MoneyTracker-v2.6.0-autodetect.apk`.
+1. Open the downloaded `MoneyTracker-v2.8.0-autodetect.apk`.
 2. If asked, allow **Install unknown apps** for the app you opened it from (Chrome, Files…).
 3. Tap **Install**. If you already have Money Tracker 2.x from these builds, it updates in place and keeps your data.
 
@@ -54,7 +54,17 @@ including **UPI Lite**, which doesn't send bank SMS.
 
 If a payment shows up as both a bank SMS and a UPI notification, you only get one prompt.
 
-Allow notifications when asked; that's how the "Add it?" prompts reach you.
+Allow notifications when asked.
+
+## How auto-add works
+
+- New UPI and bank payments are **added automatically** with a guessed category. A notification says
+  "₹450 to Zomato added · Food & Dining" with **Undo** (removes it) and **Change** (opens it to edit).
+- Change a category once and the app remembers it for that merchant next time.
+- A bank SMS and a UPI notification for the same payment are added only once.
+- UPI AutoPay set-ups are added to Bills the same way.
+- **Scan last 90 days** puts past payments in **To review** instead of adding them all.
+- Prefer to approve each one? Turn off **Settings → Add automatically**.
 
 ## What stays private
 
@@ -63,6 +73,6 @@ Allow notifications when asked; that's how the "Add it?" prompts reach you.
 - Only SMS from bank sender IDs (like `AX-HDFCBK`) are read. Texts from normal phone numbers are skipped.
 - Only notifications from the UPI apps listed above are read. Every other app's notifications are ignored unread.
 - SMS and notification text is **never saved**, only the amount, merchant, date and last digits of the account.
-- Nothing is added without your tap.
+- Every automatic add can be undone from its notification.
 
 Because there is no cloud backup, use **Settings → Export to CSV** now and then, and before reinstalling.

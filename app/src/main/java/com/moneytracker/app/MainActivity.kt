@@ -22,6 +22,8 @@ class MainActivity : ComponentActivity() {
     private val viewModel: AppViewModel by viewModels { AppViewModel.Factory }
     private val openSubscriptions = mutableStateOf(0)
     private val openReview = mutableStateOf(0)
+    /** From the "added" notification's Change button: (kind, id, request counter). */
+    private val editRequest = mutableStateOf<Triple<String, Long, Int>?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -37,6 +39,7 @@ class MainActivity : ComponentActivity() {
                         settings = s,
                         openSubscriptionsSignal = openSubscriptions.value,
                         openReviewSignal = openReview.value,
+                        editRequest = editRequest.value,
                     )
                 }
             }
@@ -76,6 +79,13 @@ class MainActivity : ComponentActivity() {
             intent.removeExtra(EXTRA_OPEN_SUBSCRIPTIONS)
             openSubscriptions.value += 1
         }
+        for (key in listOf(EXTRA_EDIT_TRANSACTION, EXTRA_EDIT_SUBSCRIPTION)) {
+            val id = intent?.getLongExtra(key, -1L) ?: -1L
+            if (id > 0) {
+                intent?.removeExtra(key)
+                editRequest.value = Triple(key, id, (editRequest.value?.third ?: 0) + 1)
+            }
+        }
         if (intent?.getBooleanExtra(EXTRA_OPEN_REVIEW, false) == true) {
             intent.removeExtra(EXTRA_OPEN_REVIEW)
             openReview.value += 1
@@ -85,5 +95,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_OPEN_SUBSCRIPTIONS = "open_subscriptions"
         const val EXTRA_OPEN_REVIEW = "open_review"
+        const val EXTRA_EDIT_TRANSACTION = "edit_transaction"
+        const val EXTRA_EDIT_SUBSCRIPTION = "edit_subscription"
     }
 }

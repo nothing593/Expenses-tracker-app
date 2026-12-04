@@ -38,8 +38,16 @@ class Repository(private val db: AppDatabase) {
             val window = 10 * 60 * 1000L
             val near = pendingDao.findNear(p.type, p.amountMinor, p.receivedAt - window, p.receivedAt + window)
             if (near != null) {
-                if (near.status == PendingStatus.PENDING && isGeneric(near.merchant) && !isGeneric(p.merchant)) {
+                if (near.status != PendingStatus.IGNORED && isGeneric(near.merchant) && !isGeneric(p.merchant)) {
                     pendingDao.rename(near.id, p.merchant, withCategory.category)
+                    // Already auto-added under the generic name? Give the saved entry the better name too.
+                    if (near.status == PendingStatus.ADDED) {
+                        val day = java.time.Instant.ofEpochMilli(near.receivedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                        txDao.find(near.amountMinor, near.merchant, day)?.let { t ->
+                            val generic = t.category == Category.OTHER_EXPENSE || t.category == Category.OTHER_INCOME
+                            txDao.upsert(t.copy(note = p.merchant, category = if (generic) withCategory.category else t.category))
+                        }
+                    }
                 }
                 return@withTransaction null
             }
@@ -87,9 +95,28 @@ class Repository(private val db: AppDatabase) {
 
     suspend fun ignoreDetected(id: Long) = pendingDao.setStatus(id, PendingStatus.IGNORED)
 
+    /** Undo an automatic add: remove the transaction (or bill) it created and mark the payment ignored. */
+    suspend fun undoDetected(pendingId: Long, createdId: Long) = db.withTransaction {
+        val p = pendingDao.getById(pendingId) ?: return@withTransaction
+        if (p.status != PendingStatus.ADDED) return@withTransaction
+        if (p.isAutoPay) {
+            subDao.getById(createdId)?.let { subDao.delete(it) }
+        } else {
+            txDao.getById(createdId)?.let { txDao.delete(it) }
+        }
+        pendingDao.setStatus(pendingId, PendingStatus.IGNORED)
+    }
+
     suspend fun transaction(id: Long) = txDao.getById(id)
     suspend fun allTransactions() = txDao.getAll()
-    suspend fun saveTransaction(t: TransactionEntity) = txDao.upsert(t)
+    suspend fun saveTransaction(t: TransactionEntity): Long {
+        // Re-categorising a merchant you've auto-added before teaches the next guess.
+        if (t.id != 0L && t.note.isNotBlank()) {
+            val key = com.moneytracker.app.sms.BankSmsParser.merchantKey(t.note)
+            if (pendingDao.rule(key) != null) pendingDao.saveRule(MerchantRule(key, t.category))
+        }
+        return txDao.upsert(t)
+    }
     suspend fun deleteTransaction(t: TransactionEntity) = txDao.delete(t)
     suspend fun restoreTransaction(t: TransactionEntity) = txDao.upsert(t)
     suspend fun importTransactions(list: List<TransactionEntity>) = txDao.insertAll(list)

@@ -83,10 +83,69 @@ object PaymentDetector {
         return id
     }
 
+    /**
+     * A new live payment: with "Add automatically" on, save it now and say so (with Undo / Change);
+     * otherwise ask first. Past-SMS scans never come through here, so they always wait for review.
+     */
     private suspend fun prompt(context: Context, id: Long) {
         val app = context.applicationContext as MoneyTrackerApp
-        val currency = app.container.settings.settings.first().currencyCode
-        app.container.repository.pendingPayment(id)?.let { showPrompt(context, it, currency) }
+        val settings = app.container.settings.settings.first()
+        val repo = app.container.repository
+        val p = repo.pendingPayment(id) ?: return
+        if (settings.autoAdd) {
+            val created = repo.confirmDetected(id) ?: return
+            showAdded(context, repo.pendingPayment(id) ?: p, created, settings.currencyCode)
+        } else {
+            showPrompt(context, p, settings.currencyCode)
+        }
+    }
+
+    /** "₹450 to Zomato added · Food & Dining" with Undo and Change. */
+    fun showAdded(context: Context, p: PendingPayment, createdId: Long, currency: String) {
+        if (!com.moneytracker.app.reminders.Reminders.canNotify(context)) return
+        val amount = Money.format(p.amountMinor, currency)
+        val title = when {
+            p.isAutoPay -> "${p.merchant} AutoPay added to Bills"
+            p.type == TransactionType.EXPENSE -> "$amount to ${p.merchant} added"
+            else -> "$amount from ${p.merchant} added"
+        }
+        val detail = if (p.isAutoPay) {
+            "$amount ${(p.cycle ?: com.moneytracker.app.data.BillingCycle.MONTHLY).label.lowercase()}"
+        } else buildString {
+            append(p.category.label)
+            p.account?.let { append(" · ••").append(it) }
+        }
+        val change = PendingIntent.getActivity(
+            context, (p.id * 2 + 1).toInt(),
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(if (p.isAutoPay) MainActivity.EXTRA_EDIT_SUBSCRIPTION else MainActivity.EXTRA_EDIT_TRANSACTION, createdId)
+                putExtra(PaymentActionReceiver.EXTRA_ID, p.id)
+            },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val undo = PendingIntent.getBroadcast(
+            context, (p.id * 2).toInt(),
+            Intent(context, PaymentActionReceiver::class.java).setAction(PaymentActionReceiver.ACTION_UNDO)
+                .putExtra(PaymentActionReceiver.EXTRA_ID, p.id)
+                .putExtra(PaymentActionReceiver.EXTRA_CREATED, createdId),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(detail)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(change)
+            .setAutoCancel(true)
+            .addAction(0, "Undo", undo)
+            .addAction(0, "Change", change)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(notificationId(p.id), notification)
+        } catch (e: SecurityException) {
+            // Notification permission was revoked; the payment is still saved.
+        }
     }
 
     private suspend fun store(context: Context, parsed: ParsedPayment, receivedAt: Long, notify: Boolean): Long? {
@@ -211,6 +270,7 @@ class PaymentActionReceiver : BroadcastReceiver() {
                 when (intent.action) {
                     ACTION_ADD -> repo.confirmDetected(id)
                     ACTION_IGNORE -> repo.ignoreDetected(id)
+                    ACTION_UNDO -> intent.getLongExtra(EXTRA_CREATED, -1).takeIf { it > 0 }?.let { repo.undoDetected(id, it) }
                 }
                 PaymentDetector.cancelPrompt(context, id)
             } finally {
@@ -222,6 +282,8 @@ class PaymentActionReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_ADD = "com.moneytracker.app.ADD_DETECTED"
         const val ACTION_IGNORE = "com.moneytracker.app.IGNORE_DETECTED"
+        const val ACTION_UNDO = "com.moneytracker.app.UNDO_DETECTED"
+        const val EXTRA_CREATED = "created_id"
         const val EXTRA_ID = "pending_id"
     }
 }

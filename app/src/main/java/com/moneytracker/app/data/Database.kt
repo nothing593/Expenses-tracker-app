@@ -32,6 +32,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun getById(id: Long): TransactionEntity?
 
+    @Query("SELECT * FROM transactions WHERE amountMinor = :amount AND note = :note AND date = :date LIMIT 1")
+    suspend fun find(amount: Long, note: String, date: LocalDate): TransactionEntity?
+
     @Upsert suspend fun upsert(transaction: TransactionEntity): Long
     @Insert suspend fun insertAll(transactions: List<TransactionEntity>)
     @Delete suspend fun delete(transaction: TransactionEntity)

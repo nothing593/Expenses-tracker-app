@@ -153,6 +153,7 @@ class AppViewModel(
 
     fun setSmsDetection(on: Boolean) = viewModelScope.launch { settingsRepo.setSmsDetection(on) }
     fun setUpiDetection(on: Boolean) = viewModelScope.launch { settingsRepo.setUpiDetection(on) }
+    fun setAutoAdd(on: Boolean) = viewModelScope.launch { settingsRepo.setAutoAdd(on) }
 
     fun importPastSms() = viewModelScope.launch {
         val found = PaymentDetector.importPast(app)

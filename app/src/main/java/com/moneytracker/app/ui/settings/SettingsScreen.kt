@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Sms
@@ -222,6 +223,14 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                 )
                 ListItem(
                     colors = itemColors,
+                    modifier = Modifier.clickable { vm.setAutoAdd(!settings.autoAdd) },
+                    leadingContent = { Icon(Icons.Filled.Bolt, null) },
+                    headlineContent = { Text("Add automatically") },
+                    supportingContent = { Text(if (settings.autoAdd) "Saved straight away; Undo from the notification" else "Asks before adding each payment") },
+                    trailingContent = { Switch(settings.autoAdd, { vm.setAutoAdd(it) }) },
+                )
+                ListItem(
+                    colors = itemColors,
                     modifier = Modifier.clickable(enabled = readGranted) { vm.importPastSms() },
                     leadingContent = { Icon(Icons.Filled.History, null) },
                     headlineContent = { Text("Scan last 90 days") },
@@ -312,7 +321,13 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
             confirmButton = {
                 TextButton(onClick = {
                     smsExplain = false
-                    smsPermission.launch(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS))
+                    smsPermission.launch(
+                        buildList {
+                            add(Manifest.permission.RECEIVE_SMS)
+                            add(Manifest.permission.READ_SMS)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+                        }.toTypedArray()
+                    )
                 }) { Text("Continue") }
             },
             dismissButton = { TextButton(onClick = { smsExplain = false }) { Text("Not now") } },
@@ -339,6 +354,9 @@ fun SettingsScreen(vm: AppViewModel, settings: AppSettings, nav: Navigator) {
                 TextButton(onClick = {
                     upiExplain = false
                     vm.setUpiDetection(true)
+                    if (!Reminders.canNotify(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
                     if (!listenerEnabled) {
                         context.startActivity(
                             Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
